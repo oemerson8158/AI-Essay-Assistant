@@ -24,7 +24,7 @@ import { initLogin, resetLoginForm } from "./modules/login.js";
 import { initHome, loadHome } from "./modules/home.js";
 import { initWizard } from "./modules/wizard.js";
 import { initTemplateEditor } from "./modules/templateEditor.js";
-import { initPlaceholders } from "./modules/placeholders.js";
+import { initEditor } from "./modules/editorShell.js";
 
 // If Firebase's listener hasn't reported by now, ask Firebase directly.
 const AUTH_FALLBACK_MS = 8000;
@@ -60,7 +60,7 @@ function reportStartupError(err) {
   ["home", initHome],
   ["template wizard", initWizard],
   ["template editor", initTemplateEditor],
-  ["placeholders", initPlaceholders]
+  ["editor", initEditor]
 ].forEach(([name, init]) => {
   try {
     init();

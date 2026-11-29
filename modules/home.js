@@ -12,7 +12,7 @@
 //  This module doesn't open the editors. Clicking a row (or Edit, or a new
 //  document) emits OPEN_DOCUMENT or OPEN_TEMPLATE on the event bus, and
 //  whichever module handles that screen listens (templateEditor.js for
-//  templates; placeholders.js for documents until Phase 5). Create Template
+//  templates; editorShell.js for documents). Create Template
 //  emits WIZARD_REQUESTED, which wizard.js answers.
 //
 //  Oliver Emerson - 2026

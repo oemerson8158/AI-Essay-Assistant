@@ -7,6 +7,7 @@
     <title>AI Essay Assistant</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/editor.css">
 </head>
 
 <body>
@@ -83,14 +84,9 @@
         <div id="tpl-editor"></div>
     </div>
 
-    <!-- Document editor. Placeholder until Phase 5 (placeholders.js). -->
+    <!-- Document editor (editorShell.js builds everything inside #ed-root) -->
     <div id="editor-screen" style="display:none;">
-        <div class="placeholder-card">
-            <button type="button" id="editor-placeholder-home" class="btn-secondary">← Home</button>
-            <h2 id="editor-placeholder-title"></h2>
-            <p id="editor-placeholder-info" class="tool-hint"></p>
-            <p class="tool-hint">The editor is built in Phase 5.</p>
-        </div>
+        <div id="ed-root"></div>
     </div>
 
     <script type="module" src="app.js" id="app-script"></script>

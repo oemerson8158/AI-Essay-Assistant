@@ -2,9 +2,8 @@
 /* Oliver Emerson - 2026 */
 
 /* Tokens, buttons, the home list, dialogs, and the help popup come from the
-   AI Document Reader so the two apps look alike. Later phases add
-   editor.css (the editor and page view) and print.css (PDF export) beside
-   this file. */
+   AI Document Reader so the two apps look alike. The editor and page view are in
+   editor.css. A later phase adds print.css (PDF export) beside them. */
 
 /***************************************************************************
  * TOKENS
@@ -468,24 +467,6 @@ label {
   font-family: inherit;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
-}
-
-/* Stand-in screens for the template editor and the editor (placeholders.js) */
-
-.placeholder-card {
-  width: 100%;
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 0 20px;
-}
-
-.placeholder-card h2 {
-  margin: 20px 0 8px;
-  overflow-wrap: anywhere;
-}
-
-.placeholder-card .btn-secondary {
-  width: fit-content;
 }
 
 /***************************************************************************

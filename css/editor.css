@@ -1,0 +1,683 @@
+/* AI Essay Assistant: the document editor (editorShell.js, pageView.js) */
+/* Oliver Emerson - 2026 */
+
+/* Colors and radii come from the tokens in base.css. Phase 9 adds the
+   per-style formatting rules (fmt-mla and so on) to this file. */
+
+/***************************************************************************
+ * THE SCREEN
+ *  The editor fills the window and never scrolls the page itself. Height is
+ *  100dvh (the visible height, which excludes the iPad's browser bars);
+ *  editorShell.js overrides it from the visual viewport so the software
+ *  keyboard doesn't cover the caret. The router shows #editor-screen with
+ *  display:flex.
+ ***************************************************************************/
+
+html.ed-active,
+html.ed-active body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#editor-screen {
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#editor-screen[style*="--ed-vh"] {
+  height: var(--ed-vh);
+}
+
+.ed-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/***************************************************************************
+ * TOP BAR AND TOOLBAR
+ ***************************************************************************/
+
+.ed-topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.ed-topbar .btn-primary,
+.ed-topbar .btn-secondary {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+/* The title looks like text until it is hovered or focused */
+.ed-title {
+  flex: 1 1 auto;
+  min-width: 80px;
+  max-width: 520px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  text-overflow: ellipsis;
+}
+
+.ed-title:hover {
+  border-color: var(--color-border-soft);
+}
+
+.ed-title:focus {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.ed-status {
+  min-width: 4.8em;
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ed-status[data-state="unsaved"],
+.ed-status[data-state="conflict"],
+.ed-status[data-state="error"] {
+  color: var(--color-danger-text);
+  font-weight: bold;
+}
+
+.ed-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 6px 12px;
+  background: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.ed-tool-group {
+  display: flex;
+  gap: 4px;
+}
+
+/* 40 px square buttons: big enough for a finger. touch-action stops a
+   double-tap from zooming the page. */
+.ed-tool {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 17px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ed-tool:hover {
+  background: var(--color-neutral);
+}
+
+.ed-tool[aria-pressed="true"] {
+  background: #dcecf9;
+  border-color: var(--color-primary);
+}
+
+.ed-toolbar .view-toggle-btn {
+  min-height: 40px;
+}
+
+.ed-words {
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.ed-notice {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 0.9em;
+  color: #6b4e00;
+  background: #fff7e0;
+  border-bottom: 1px solid #f0d78c;
+}
+
+.ed-notice[hidden] {
+  display: none;
+}
+
+.ed-notice-text {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.ed-notice-dismiss {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 16px;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/***************************************************************************
+ * THE THREE PANES
+ ***************************************************************************/
+
+.ed-body {
+  --ed-right-w: 360px;
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ed-center {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ed-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---- Pageless ---- */
+
+.ed-pageless {
+  background: var(--color-surface);
+}
+
+.ed-pageless .ed-sheet {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 28px 24px 40vh;
+}
+
+/* ---- Page: a sheet 8.5 in wide, at least 11 in tall, 1 in padding ---- */
+
+.ed-page {
+  background: #e6e6ea;
+}
+
+.ed-page .ed-sheet {
+  position: relative;
+  width: 8.5in;
+  max-width: 100%;
+  min-height: 11in;
+  margin: 24px auto 12px;
+  padding: 1in;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+/* Faint dashed guides every 11 in. They are drawn as a solid line repeating
+   every 11 in, cut into dashes by a mask. They are only an approximation of
+   where pages will break, and are hidden when the pane is too narrow. */
+.ed-page .ed-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(11in - 1px),
+    #b4b4bc calc(11in - 1px),
+    #b4b4bc 11in
+  );
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0, #000 8px, transparent 8px, transparent 14px);
+  mask-image: repeating-linear-gradient(to right, #000 0, #000 8px, transparent 8px, transparent 14px);
+}
+
+.ed-page.is-narrow .ed-sheet {
+  width: 100%;
+  margin: 12px 0 8px;
+  padding: 0.6in 0.5in;
+  box-shadow: none;
+}
+
+.ed-page.is-narrow .ed-sheet::after {
+  display: none;
+}
+
+.ed-page-note {
+  max-width: 8.5in;
+  margin: 0 auto 40vh;
+  padding: 0 14px;
+  font-size: 0.8em;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.ed-page-note[hidden] {
+  display: none;
+}
+
+/* ---- The typing area ----
+   12 pt is 16 px, which also keeps iPad Safari from zooming in on focus. */
+
+.ed-editor {
+  position: relative;
+  min-height: 55vh;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 12pt;
+  line-height: 1.7;
+  color: #222222;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  caret-color: var(--color-primary);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ed-page .ed-editor {
+  min-height: calc(11in - 2in);
+}
+
+.ed-editor p {
+  margin: 0 0 0.75em;
+}
+
+.ed-editor h1 {
+  margin: 0.6em 0 0.4em;
+  font-size: 1.6em;
+  line-height: 1.25;
+}
+
+.ed-editor h2 {
+  margin: 0.6em 0 0.4em;
+  font-size: 1.35em;
+  line-height: 1.25;
+}
+
+.ed-editor h3 {
+  margin: 0.6em 0 0.4em;
+  font-size: 1.15em;
+  line-height: 1.25;
+}
+
+.ed-editor blockquote {
+  margin: 0.75em 0 0.75em 1.5em;
+  padding-left: 0.9em;
+  color: #444444;
+  border-left: 3px solid #d0d0d0;
+}
+
+/* The placeholder takes no space, so the first line doesn't jump */
+.ed-editor.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #999999;
+  pointer-events: none;
+}
+
+/***************************************************************************
+ * SIDEBARS
+ ***************************************************************************/
+
+.ed-handle {
+  padding: 0;
+  font-size: 22px;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ed-handle:hover {
+  color: var(--color-primary);
+}
+
+.ed-handle-icon {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+
+.ed-handle-left[aria-expanded="true"] .ed-handle-icon {
+  transform: rotate(180deg);
+}
+
+.ed-handle-right[aria-expanded="true"] .ed-handle-icon {
+  transform: rotate(180deg);
+}
+
+.ed-left {
+  padding: 12px;
+  overflow: auto;
+  background: var(--color-surface);
+}
+
+.ed-left-empty {
+  margin: 0;
+}
+
+.ed-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+}
+
+.ed-drawer-close {
+  display: none;
+}
+
+/* ---- Right sidebar: tabs ---- */
+
+.ed-tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.ed-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ed-tab:hover {
+  background: var(--color-surface-alt);
+}
+
+.ed-tab-active,
+.ed-tab[aria-selected="true"] {
+  font-weight: bold;
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.ed-help-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.ed-help-row-label {
+  font-size: 0.9em;
+  font-weight: bold;
+}
+
+.ed-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ed-panel {
+  padding: 14px;
+}
+
+.ed-panel[hidden] {
+  display: none;
+}
+
+/***************************************************************************
+ * WIDE: 1000 px and up. Three panes, and a draggable splitter.
+ ***************************************************************************/
+
+@media (min-width: 1000px) {
+  .ed-left-rail {
+    display: flex;
+    flex: none;
+    width: 24px;
+    background: var(--color-surface-alt);
+    border-right: 1px solid var(--color-border-soft);
+  }
+
+  .ed-left-rail .ed-handle {
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+  }
+
+  .ed-left {
+    flex: none;
+    width: 260px;
+    border-right: 1px solid var(--color-border-soft);
+  }
+
+  .ed-left[data-open="false"] {
+    display: none;
+  }
+
+  .ed-splitter {
+    position: relative;
+    flex: none;
+    width: 10px;
+    background: var(--color-surface-alt);
+    border-left: 1px solid var(--color-border-soft);
+    border-right: 1px solid var(--color-border-soft);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  /* A wider invisible hit area, so a finger can catch it */
+  .ed-splitter::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -12px;
+    right: -12px;
+  }
+
+  .ed-splitter:hover,
+  .ed-splitter:focus-visible,
+  .ed-dragging .ed-splitter {
+    background: #cfe3f4;
+    outline: none;
+  }
+
+  .ed-splitter-grip {
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 4px;
+    height: 36px;
+    margin-top: -18px;
+    background: #b8b8b8;
+    border-radius: 2px;
+  }
+
+  .ed-right {
+    flex: none;
+    width: var(--ed-right-w);
+  }
+
+  .ed-handle-right,
+  .ed-backdrop {
+    display: none;
+  }
+
+  .ed-dragging,
+  .ed-dragging * {
+    cursor: col-resize !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/***************************************************************************
+ * NARROW: below 1000 px (an iPad in portrait). The editor takes the full
+ * width, and each sidebar is a slide-over drawer opened from an edge button,
+ * one at a time.
+ ***************************************************************************/
+
+@media (max-width: 999px) {
+  .ed-left-rail {
+    display: contents;
+  }
+
+  .ed-splitter {
+    display: none;
+  }
+
+  .ed-handle {
+    position: absolute;
+    top: 50%;
+    z-index: 25;
+    width: 30px;
+    height: 84px;
+    margin-top: -42px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
+
+  .ed-handle-left {
+    left: 0;
+    border-left: none;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+
+  .ed-handle-right {
+    right: 0;
+    border-right: none;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  }
+
+  .ed-drawer-open .ed-handle {
+    display: none;
+  }
+
+  .ed-left,
+  .ed-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    max-width: 92%;
+    visibility: hidden;
+    box-shadow: 0 0 18px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .ed-left {
+    left: 0;
+    width: min(320px, 92%);
+    transform: translateX(-104%);
+  }
+
+  .ed-right {
+    right: 0;
+    width: min(var(--ed-right-w), 92%);
+    transform: translateX(104%);
+  }
+
+  .ed-left[data-open="true"],
+  .ed-right[data-open="true"] {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s ease, visibility 0s;
+  }
+
+  .ed-drawer-close {
+    display: block;
+    flex: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    color: var(--color-text);
+    background: var(--color-surface-alt);
+    border: none;
+    border-bottom: 1px solid var(--color-border-soft);
+    cursor: pointer;
+  }
+
+  .ed-left {
+    padding: 0;
+  }
+
+  .ed-left-content {
+    padding: 12px;
+  }
+
+  .ed-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .ed-backdrop-on {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .ed-pageless .ed-sheet {
+    padding: 20px 18px 40vh;
+  }
+
+  .ed-toolbar {
+    gap: 6px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-left,
+  .ed-right,
+  .ed-backdrop,
+  .ed-handle-icon {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Editor check</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/editor.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 1000px; margin: 0 auto; }
+        h1 { font-size: 1.3em; margin: 0 0 6px; }
+        h2 { font-size: 1.05em; margin: 0 0 8px; }
+        .panel { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+        .summary { font-weight: bold; margin: 0 0 10px; }
+        .pass { color: #2f6b23; }
+        .fail { color: var(--color-danger-text); }
+        ul.results { margin: 0; padding-left: 20px; font-size: 0.88em; line-height: 1.5; max-height: 300px; overflow: auto; }
+        ul.results li.fail { font-weight: bold; }
+        .live { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        @media (min-width: 800px) { .live { grid-template-columns: 1fr 1fr; } }
+        .live .ed-scroll { height: 340px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+        pre { margin: 0; padding: 10px; height: 340px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--color-surface-alt); border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Editor check</h1>
+        <p class="tool-hint">Developer page for the editor's building blocks (<code>sanitize.js</code>, <code>wordCount.js</code>, <code>richText.js</code>, <code>commands.js</code>, <code>pageView.js</code>). It needs no sign-in and touches no data. Part 1 runs automatic checks in this browser (open it on the iPad too: the sanitizer depends on the browser's own HTML parser). Part 2 is a live editor that shows exactly what would be saved.</p>
+
+        <div class="panel">
+            <h2>Part 1: automatic checks</h2>
+            <p id="summary" class="summary">Running...</p>
+            <ul id="results" class="results"></ul>
+        </div>
+
+        <div class="panel">
+            <h2>Part 2: live editor</h2>
+            <p class="tool-hint">Try: typing with Enter; Bold, Italic, Underline with a selection; pasting formatted text from Word, Google Docs, or a web page (it should arrive as plain text, one paragraph per line); dragging text or an image in (refused); and, on an iPad, tapping a toolbar button with text selected (the selection must survive).</p>
+            <div class="row">
+                <div class="ed-tool-group" role="toolbar" aria-label="Formatting">
+                    <button type="button" class="ed-tool" data-cmd="bold" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+                    <button type="button" class="ed-tool" data-cmd="italic" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+                    <button type="button" class="ed-tool" data-cmd="underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+                </div>
+                <div class="view-toggle" role="group" aria-label="Page view">
+                    <button type="button" class="view-toggle-btn view-toggle-active" id="mode-pageless" aria-pressed="true">Pageless</button>
+                    <button type="button" class="view-toggle-btn" id="mode-page" aria-pressed="false">Page</button>
+                </div>
+                <button type="button" class="btn-secondary" id="insert-evil">Insert unsafe HTML (should be stripped)</button>
+                <button type="button" class="btn-secondary" id="insert-lines">Insert 3 paragraphs</button>
+                <span id="words" class="tool-hint" style="margin:0;">0 words</span>
+            </div>
+            <div class="live">
+                <div class="ed-scroll ed-pageless" id="scroll">
+                    <div class="ed-sheet"><div class="ed-editor" id="editor" aria-label="Test essay"></div></div>
+                    <p class="ed-page-note" id="page-note" hidden></p>
+                </div>
+                <div>
+                    <p class="tool-hint" style="margin:0 0 4px;">What would be saved (<code>getHtml()</code>):</p>
+                    <pre id="output"></pre>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { sanitizeHtml, plainTextOf } from "../modules/sanitize.js";
+        import { countWords } from "../modules/wordCount.js";
+        import { createRichText } from "../modules/richText.js";
+        import { toggleFormat, formatState } from "../modules/commands.js";
+        import { createPageView } from "../modules/pageView.js";
+
+        const $ = id => document.getElementById(id);
+
+        // ---------------- Part 1 ----------------
+        const results = [];
+        const check = (ok, label) => results.push({ ok: !!ok, label });
+        const S = sanitizeHtml;
+
+        for (const good of [
+            "<p>Hello world</p>",
+            "<p>Hello <b>bold</b> and <i>italic</i> and <u>under</u></p>",
+            "<h1>One</h1><h2>Two</h2><h3>Three</h3>",
+            "<blockquote>A quote</blockquote>",
+            "<p><br></p>",
+            "<p>Line one<br>Line two</p>",
+            '<p data-role="refEntry" data-generated="true">Smith, J.</p>'
+        ]) check(S(good) === good, `keeps editor HTML: ${good}`);
+
+        const same = (input, expected, label) => check(S(input) === expected, label);
+        same("Just text", "<p>Just text</p>", "wraps loose text in <p>");
+        same("<div>One</div><div>Two</div>", "<p>One</p><p>Two</p>", "turns divs into paragraphs");
+        same("<h5>Five</h5>", "<h3>Five</h3>", "turns h5 into h3");
+        same("<ul><li>One</li><li>Two</li></ul>", "<p>One</p><p>Two</p>", "turns list items into paragraphs");
+        same("<blockquote><p>One</p><p>Two</p></blockquote>", "<blockquote>One</blockquote><blockquote>Two</blockquote>", "keeps quoted paragraphs quoted");
+        same('<p>Visit <a href="http://x.com">this site</a> now</p>', "<p>Visit this site now</p>", "unwraps links, keeps their text");
+        same('<p class="x" style="color:red" onclick="alert(1)">T</p>', "<p>T</p>", "strips class, style, and event handlers");
+        same('<p data-role="a b">T</p>', "<p>T</p>", "drops an invalid data-role");
+        same("<p>a\nb</p>", "<p>a b</p>", "source newlines become spaces");
+
+        const evil = [
+            "<script>alert(1)<\/script>", "<img src=x onerror=alert(1)>", "<svg onload=alert(1)>",
+            '<iframe src="javascript:alert(1)"></iframe>', '<a href="javascript:alert(1)">click</a>',
+            "<style>body{display:none}</style>", '<form action="http://evil"><input name=x></form>',
+            "<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>",
+            '<svg></p><style><a title="</style><img src onerror=alert(1)>">',
+            '<noscript><p title="</noscript><img src=x onerror=alert(1)>">',
+            "<<script>script>alert(1)<<\/script>\/script>", "<body onload=alert(1)>",
+            "<details open ontoggle=alert(1)>", "<input autofocus onfocus=alert(1)>",
+            '<object data="javascript:alert(1)"></object>', '<p style="background:url(javascript:alert(1))">x</p>'
+        ];
+        const dangerous = /<script|<img|<svg|<iframe|<object|<embed|<style|<link|<meta|<base|<form|<input|<button|<math|<video|<template|<textarea|<a[ >]|\son\w+\s*=|javascript:|style\s*=|srcdoc|href\s*=/i;
+        evil.forEach(payload => {
+            const out = S(payload).replace(/&lt;[^&]*&gt;/g, "");
+            check(!dangerous.test(out), `strips: ${payload.slice(0, 60)}`);
+        });
+
+        // nothing from the unsafe HTML runs, even briefly, while it is being sanitized
+        window.__editorCheckPwned = false;
+        S('<img src=x onerror="window.__editorCheckPwned=true"><svg onload="window.__editorCheckPwned=true">');
+        setTimeout(() => {
+            check(window.__editorCheckPwned === false, "sanitizing unsafe HTML runs nothing (checked a moment later)");
+            render();
+        }, 300);
+
+        const once = S("<div>x<div>y</div></div>");
+        check(S(once) === once, "sanitizing twice changes nothing");
+        check(plainTextOf("<p>One</p><p>a<br>b</p>") === "One\na\nb", "plainTextOf: a line per paragraph, <br> a line break");
+        check(countWords("one two  three\nfour") === 4 && countWords("well-known don't 3.5") === 3 && countWords("a \u2014 b") === 2 && countWords("") === 0, "word counts match Word's rules");
+
+        // the page view in this browser
+        const scroll = document.createElement("div");
+        const note = document.createElement("p");
+        let fakeWidth = 1000;
+        const pv = createPageView({ scroll, note, storageKey: "essayAssistant.editorCheck.pageMode", measureWidth: () => fakeWidth });
+        pv.setMode("page");
+        check(scroll.classList.contains("ed-page") && !scroll.classList.contains("is-narrow"), "page view: wide pane");
+        fakeWidth = 600; pv.refresh();
+        check(scroll.classList.contains("is-narrow"), "page view: a narrow pane hides the guides");
+        pv.destroy();
+        try { localStorage.removeItem("essayAssistant.editorCheck.pageMode"); } catch { /* fine */ }
+
+        function render() {
+            const failed = results.filter(r => !r.ok).length;
+            const summary = $("summary");
+            summary.textContent = failed === 0 ? `All ${results.length} checks passed.` : `${failed} of ${results.length} checks FAILED.`;
+            summary.className = "summary " + (failed === 0 ? "pass" : "fail");
+
+            const list = $("results");
+            list.textContent = "";
+            results.forEach(r => {
+                const li = document.createElement("li");
+                li.className = r.ok ? "pass" : "fail";
+                li.textContent = (r.ok ? "PASS: " : "FAIL: ") + r.label;
+                list.appendChild(li);
+            });
+        }
+
+        // ---------------- Part 2 ----------------
+        const rich = createRichText($("editor"), {
+            placeholder: "Type here...",
+            onChange: refresh,
+            onSelectionChange: refresh
+        });
+        const tools = [...document.querySelectorAll("[data-cmd]")];
+
+        function refresh() {
+            $("output").textContent = rich.getHtml() || "(empty: saves as an empty string)";
+            const selected = rich.getSelectionText();
+            const count = selected ? countWords(selected) : countWords(rich.getText());
+            $("words").textContent = `${count} ${count === 1 ? "word" : "words"}${selected ? " selected" : ""}`;
+            tools.forEach(btn => {
+                const on = rich.hasFocus() && formatState(btn.dataset.cmd);
+                btn.setAttribute("aria-pressed", String(!!on));
+            });
+        }
+
+        tools.forEach(btn => {
+            btn.addEventListener("pointerdown", e => e.preventDefault());
+            btn.addEventListener("mousedown", e => e.preventDefault());
+            btn.addEventListener("click", () => {
+                if (!rich.hasFocus()) rich.focus();
+                toggleFormat(btn.dataset.cmd);
+                refresh();
+            });
+        });
+
+        const livePv = createPageView({
+            scroll: $("scroll"),
+            note: $("page-note"),
+            storageKey: "essayAssistant.editorCheck.liveMode",
+            onChange: sync
+        });
+        function sync() {
+            const page = livePv.getMode() === "page";
+            $("mode-page").setAttribute("aria-pressed", String(page));
+            $("mode-pageless").setAttribute("aria-pressed", String(!page));
+            $("mode-page").classList.toggle("view-toggle-active", page);
+            $("mode-pageless").classList.toggle("view-toggle-active", !page);
+        }
+        $("mode-page").addEventListener("click", () => livePv.setMode("page"));
+        $("mode-pageless").addEventListener("click", () => livePv.setMode("pageless"));
+        sync();
+
+        $("insert-evil").addEventListener("click", () => {
+            rich.setHtml('<p>Before</p><script>window.__editorCheckPwned=true<\/script><img src=x onerror="window.__editorCheckPwned=true"><p onclick="alert(1)">After <b>bold</b></p>');
+            refresh();
+        });
+        $("insert-lines").addEventListener("click", () => {
+            rich.insertText("First paragraph\nSecond paragraph\nThird paragraph");
+            refresh();
+        });
+
+        refresh();
+    </script>
+</body>
+
+</html>

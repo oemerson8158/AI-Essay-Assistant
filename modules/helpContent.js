@@ -14,7 +14,33 @@
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
 
+const SAMPLE = "This is a sample tutorial. Real step-by-step help is written in Phase 12.";
+
 const HELP_CONTENT = {
+  editor: {
+    title: "The editor",
+    steps: [
+      SAMPLE,
+      "Type your essay in the middle. Use B, I, and U to make selected text bold, italic, or underlined, and the Pageless and Page buttons to change how the editor looks.",
+      "Your work saves by itself a few seconds after you stop typing. Press Save to save right now, and use the Home button to leave."
+    ]
+  },
+  outline: {
+    title: "The Outline tab",
+    steps: [SAMPLE, "The Outline tab is built in Phase 6."]
+  },
+  format: {
+    title: "The Format tab",
+    steps: [SAMPLE, "The Format tab is built in Phase 9."]
+  },
+  material: {
+    title: "The Material tab",
+    steps: [SAMPLE, "The Material tab is built in Phase 7."]
+  },
+  citations: {
+    title: "The Citations tab",
+    steps: [SAMPLE, "The Citations tab is built in Phase 8."]
+  },
   wizard: {
     title: "Making a template",
     steps: [
