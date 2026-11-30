@@ -20,6 +20,10 @@
 //                     outside the editor
 //    isEmpty()        true if there is no text
 //    insertText(text) inserts plain text at the caret (undoable)
+//    insertParagraphs(lines) inserts each line as its own paragraph at the
+//                     caret, or at the end if the editor has no remembered
+//                     caret (undoable); used by "Add Directly From Outline"
+//    setEditable(bool) turns typing on or off (during a stage change)
 //    hasFocus(), focus()
 //    destroy()        removes every listener it added
 //
@@ -122,9 +126,55 @@ function createRichText(editor, { onChange = () => {}, onSelectionChange = () =>
   });
 
   // ---- Selection ----
+  // The last caret or selection inside the editor is remembered, because
+  // tapping a button elsewhere (an iPad especially) can lose it.
+  let lastRange = null;
   listen(document, "selectionchange", () => {
-    if (selectionInside()) onSelectionChange();
+    if (selectionInside()) {
+      try { lastRange = window.getSelection().getRangeAt(0).cloneRange(); } catch { /* keep the old one */ }
+      onSelectionChange();
+    }
   });
+
+  const putCaretAtEnd = () => {
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+
+  // Focus the editor and put the caret back where it last was (or at the end).
+  const restoreCaret = () => {
+    editor.focus({ preventScroll: true });
+    if (selectionInside()) return;
+    if (lastRange && editor.contains(lastRange.startContainer) && editor.contains(lastRange.endContainer)) {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(lastRange);
+    } else {
+      putCaretAtEnd();
+    }
+  };
+
+  // Is there text before and after the caret within its paragraph?
+  const caretContext = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return { before: false, after: false };
+    const range = selection.getRangeAt(0);
+    const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const block = startEl && startEl.closest ? startEl.closest("p, h1, h2, h3, blockquote") : null;
+    if (!block || !editor.contains(block)) return { before: false, after: false };
+
+    const before = document.createRange();
+    before.selectNodeContents(block);
+    before.setEnd(range.startContainer, range.startOffset);
+    const after = document.createRange();
+    after.selectNodeContents(block);
+    after.setStart(range.endContainer, range.endOffset);
+    return { before: before.toString().trim() !== "", after: after.toString().trim() !== "" };
+  };
 
   updateEmptyClass();
 
@@ -155,6 +205,23 @@ function createRichText(editor, { onChange = () => {}, onSelectionChange = () =>
       const done = insertPlainText(text);
       notifyChange();
       return done;
+    },
+
+    insertParagraphs(lines) {
+      const clean = (Array.isArray(lines) ? lines : []).map(l => String(l).replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+      if (!clean.length) return false;
+      restoreCaret();
+      const context = caretContext();
+      let text = clean.join("\n");
+      if (context.before) text = "\n" + text;
+      if (context.after) text += "\n";
+      const done = insertPlainText(text);
+      notifyChange();
+      return done;
+    },
+
+    setEditable(on) {
+      editor.setAttribute("contenteditable", on ? "true" : "false");
     },
 
     hasFocus() {

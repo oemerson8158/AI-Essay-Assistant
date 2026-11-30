@@ -365,12 +365,14 @@ async function requestWithRetry(options) {
 //    transition. The Phase 6 Transition Helper uses this; until then it is
 //    handy for testing from the browser console.
 ///////////////////////////////////////////////////////////////////////////
-async function suggestTransition({ fromIdea, toIdea, methodId, setStatus = () => {} }) {
+async function suggestTransition({ fromIdea, toIdea, methodId, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
     path: "/transition/suggest",
     body: { fromIdea, toIdea, methodId },
     label: "Thinking...",
     setStatus,
+    isStale,
+    shouldStop,
     fallbackMessage: "Couldn't suggest a transition right now. Try again in a moment."
   });
 

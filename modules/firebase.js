@@ -477,6 +477,52 @@ async function saveDocumentWithRevision(docId, expectedRevision, data) {
 }
 
 ///////////////////////////////////////////////////////////////////////////
+//  Function: commitStageChange
+//  Inputs: docId, expectedRevision, { snapshot, fields }
+//    snapshot — optional { kind, mainHtml, tabs } written as a new
+//      snapshot document in the same commit
+//    fields — the document fields to change (for example mainHtml, tabs,
+//      stage)
+//  Outputs: Promise<number> — the new revision. Rejects with
+//    error.code "revision-conflict" or "not-found", as
+//    saveDocumentWithRevision does.
+//  Summary: Progress to Revision Stage and Return to tabs (Phase 6). One
+//    transaction checks the revision, writes the snapshot, and updates the
+//    document, so either all of it happens or none of it does.
+///////////////////////////////////////////////////////////////////////////
+async function commitStageChange(docId, expectedRevision, { snapshot = null, fields }) {
+  const ref = doc(db, DOCUMENTS_COLLECTION, docId);
+  const snapshotRef = snapshot ? doc(collection(db, DOCUMENTS_COLLECTION, docId, "snapshots")) : null;
+
+  return runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) {
+      const err = new Error("The document no longer exists.");
+      err.code = "not-found";
+      throw err;
+    }
+
+    const currentRevision = snap.data().revision ?? 0;
+    if (currentRevision !== expectedRevision) {
+      const err = new Error("The document was changed on another device.");
+      err.code = "revision-conflict";
+      err.currentRevision = currentRevision;
+      throw err;
+    }
+
+    if (snapshotRef) transaction.set(snapshotRef, { ...snapshot, createdAt: serverTimestamp() });
+
+    const nextRevision = currentRevision + 1;
+    transaction.update(ref, {
+      ...withoutProtectedFields(fields),
+      revision: nextRevision,
+      updatedAt: serverTimestamp()
+    });
+    return nextRevision;
+  });
+}
+
+///////////////////////////////////////////////////////////////////////////
 //  Function: renameDocumentRecord
 //  Inputs: docId, title
 //  Outputs: Promise — resolves when renamed
@@ -757,6 +803,7 @@ export {
   createDocumentRecord,
   saveDocumentRecord,
   saveDocumentWithRevision,
+  commitStageChange,
   renameDocumentRecord,
   deleteDocumentRecord,
   getDocumentRecord,

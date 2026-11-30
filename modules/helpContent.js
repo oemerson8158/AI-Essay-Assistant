@@ -27,7 +27,21 @@ const HELP_CONTENT = {
   },
   outline: {
     title: "The Outline tab",
-    steps: [SAMPLE, "The Outline tab is built in Phase 6."]
+    steps: [
+      "Press Add Template and choose one of your templates. It is copied into this document, and you can have one template per document.",
+      "Open each section and fill in the boxes with your own ideas. Gray text under a label tells you what to write. Boxes marked optional can be skipped.",
+      "When your outline is ready, press Apply to Document. Each section becomes its own tab in the left sidebar, and any text you already wrote moves to a Draft tab.",
+      "You can change or remove the template until you press Apply to Document. Your answers save with your document."
+    ]
+  },
+  sidebar: {
+    title: "The left sidebar",
+    steps: [
+      "After you apply your outline, this sidebar lists one tab for each section. Pick a tab to write that part of your essay in the middle.",
+      "Each tab shows its Purpose and the Points to cover that you wrote in your outline. Add Directly From Outline puts your own points into the tab at your cursor, and Undo takes them back out.",
+      "Add Transition suggests an example sentence that links one tab to the next. It is only an example: rewrite it in your own words.",
+      "When every part is written, press Progress to Revision Stage to combine the tabs into one document. Return to tabs undoes that, but edits you made since will be lost."
+    ]
   },
   format: {
     title: "The Format tab",

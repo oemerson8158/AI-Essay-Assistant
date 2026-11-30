@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Tabs check</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 800px; margin: 0 auto; }
+        .summary { font-weight: bold; }
+        .pass { color: #2f6b23; }
+        .fail { color: var(--color-danger-text); font-weight: bold; }
+        ul { font-size: 0.9em; line-height: 1.5; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Tabs check</h1>
+        <p class="tool-hint">Developer page for <code>tabsModel.js</code> (Phase 6): building tabs, outline points, merging, and the merge check. It needs no sign-in and touches no data. Open it on the iPad too, because the sanitizer uses the browser's own HTML parser.</p>
+        <p id="summary" class="summary">Running...</p>
+        <ul id="results"></ul>
+    </main>
+
+    <script type="module">
+        import * as M from "../modules/tabsModel.js";
+
+        const results = document.getElementById("results");
+        let failures = 0;
+        const check = (condition, name) => {
+            if (!condition) failures++;
+            const li = document.createElement("li");
+            li.className = condition ? "pass" : "fail";
+            li.textContent = `${condition ? "PASS" : "FAIL"}: ${name}`;
+            results.appendChild(li);
+        };
+
+        const tpl = { sections: [
+            { id: "s1", name: "Intro", purpose: "p", fields: [{ id: "s1-f1", label: "Hook" }, { id: "s1-f2", label: "Thesis" }] },
+            { id: "s2", name: "Body", purpose: "p", fields: [{ id: "s2-f1", label: "Topic" }] }
+        ] };
+        const answers = { s1: { "s1-f1": " Hook text ", "s1-f2": "" }, s2: {} };
+
+        const tabs = M.buildTabs(tpl, "<p>Old text</p>");
+        check(tabs.length === 3 && tabs[0].sectionId === "draft" && tabs[0].title === "Draft", "a Draft tab comes first when the editor has text");
+        check(M.buildTabs(tpl, "<p><br></p>").length === 2, "no Draft tab when the editor is empty");
+        check(M.sectionPoints(tpl.sections[0], answers).length === 1 && M.sectionPoints(tpl.sections[0], answers)[0].text === "Hook text", "points to cover skip empty answers");
+        check(M.emptySections(tpl, answers).length === 1, "empty sections are found");
+        check(M.lastSentence("One. Two here.\nThree is last! Really?") === "Really?", "last sentence of the last paragraph");
+
+        tabs[0].html = "<p>Draft</p>";
+        tabs[1].html = "<p>A</p><p>B</p>";
+        tabs[2].html = "<p><br></p>";
+        const end = M.mergeTabs(tabs, "end");
+        check(end.html === "<p>A</p><p>B</p><p>Draft</p>", "merge: Draft at the end, empty tab skipped");
+        check(M.mergeTabs(tabs, "start").html === "<p>Draft</p><p>A</p><p>B</p>", "merge: Draft at the start");
+        check(M.mergeTabs(tabs, "omit").html === "<p>A</p><p>B</p>", "merge: Draft left out");
+        check(M.verifyMerge("A\nB\nDraft", end.includedHtml), "verifyMerge accepts the right text");
+        check(!M.verifyMerge("A\nDraft", end.includedHtml), "verifyMerge rejects a lost paragraph");
+        check(!M.verifyMerge("A\nB\nDraft\nDraft", end.includedHtml), "verifyMerge rejects a duplicated paragraph");
+
+        const clean = M.normalizeTabs([
+            { id: "tab-s1", sectionId: "s1", title: "T", order: 1, html: "<script>x<\/script><p>ok</p>" },
+            { id: "tab-s1", sectionId: "s1" },
+            { id: "bad id" }
+        ]);
+        check(clean.length === 1 && clean[0].html === "<p>ok</p>", "stored tabs are checked and sanitized");
+        check(M.normalizeStage("nonsense") === "drafting", "an unknown stage becomes drafting");
+        check(M.normalizeAnswers({ s1: { a: "x", "b.c": "y" }, "bad.id": {} }).s1.a === "x", "stored answers are checked");
+
+        document.getElementById("summary").textContent = failures ? `${failures} check(s) failed.` : "All checks passed.";
+        document.getElementById("summary").className = `summary ${failures ? "fail" : "pass"}`;
+    </script>
+</body>
+
+</html>

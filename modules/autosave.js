@@ -106,9 +106,28 @@ function readBackup(storage, key) {
 //  Outputs: true if the backup holds work the cloud copy doesn't: it was
 //    written after the cloud copy's last save, and its content differs
 ///////////////////////////////////////////////////////////////////////////
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stable(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function backupIsNewer(backup, record) {
   if (!backup || !record) return false;
-  if (backup.data.mainHtml === (record.mainHtml || "")) return false;
+  const b = backup.data;
+
+  // A backup from a different stage (another device moved the document on)
+  // can't be laid over the cloud copy.
+  if (typeof b.stage === "string" && typeof record.stage === "string" && b.stage !== record.stage) return false;
+
+  const same =
+    b.mainHtml === (record.mainHtml || "") &&
+    (b.outlineAnswers === undefined || stable(b.outlineAnswers) === stable(record.outlineAnswers || {})) &&
+    (b.tabs === undefined || stable(b.tabs) === stable(record.tabs || []));
+  if (same) return false;
+
   return backup.savedAt > toMillis(record.updatedAt);
 }
 

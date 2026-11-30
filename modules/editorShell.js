@@ -8,7 +8,9 @@
 //    Toolbar row  Bold, Italic, Underline, the Pageless / Page toggle, and
 //                 a live word count (the selection's count while text is
 //                 selected)
-//    Left sidebar starts minimized and empty (Phase 6 fills it)
+//    Left sidebar starts minimized and empty; Phase 6 fills it with the
+//                 document's tabs (leftSidebar.js) and, in the revision
+//                 stage, a Return to tabs button
 //    Editor       the typing area (richText.js), in pageless or page view
 //                 (pageView.js)
 //    Right sidebar four tabs (Outline, Format, Material, Citations; the
@@ -33,6 +35,13 @@
 //  newer local backup exists (the tab was killed before saving), the
 //  student is asked whether to restore it.
 //
+//  Phase 6 adds the document's stages (Architecture 6.6): "drafting" (one
+//  editor), "tabs" (one editor per outline section, tabEditors.js) and
+//  "revision" (the tabs merged back into one editor). Apply to Document,
+//  Progress to Revision Stage, and Return to tabs live in the "Stages"
+//  section below; the rules they follow (building tabs, merging, checking the
+//  merge) are plain functions in tabsModel.js.
+//
 //  Later phases reach this module through editorApi at the bottom.
 //
 //  Untrusted text (the title, error messages) only enters the page through
@@ -48,13 +57,34 @@ import {
   getDocumentRecord,
   saveDocumentWithRevision,
   renameDocumentRecord,
-  createDocumentRecord
+  createDocumentRecord,
+  commitStageChange,
+  getLatestSnapshot,
+  listUserTemplates,
+  getTemplateRecord
 } from "./firebase.js";
 import { createRichText } from "./richText.js";
 import { toggleFormat, formatState } from "./commands.js";
 import { createPageView } from "./pageView.js";
 import { createAutosave, readBackup, backupIsNewer, backupKeyFor } from "./autosave.js";
 import { countWords } from "./wordCount.js";
+import { confirmDialog } from "./modal.js";
+import { createTabEditors } from "./tabEditors.js";
+import { createOutlineTab } from "./outlineTab.js";
+import { createLeftSidebar } from "./leftSidebar.js";
+import { normalizeLoadedTemplate } from "./templateOps.js";
+import { copyAllSources, listSavedSources, removeSource } from "./sourceStore.js";
+import {
+  DRAFT_ID,
+  isBlankHtml,
+  normalizeStage,
+  normalizeAnswers,
+  normalizeTabs,
+  buildTabs,
+  emptySections,
+  mergeTabs,
+  verifyMerge
+} from "./tabsModel.js";
 
 const WIDE_QUERY = "(min-width: 1000px)";
 const RIGHT_MIN = 280;
@@ -67,7 +97,7 @@ const KEY_STEP = 16;
 
 // The right sidebar's tabs. `help` is the key of the "?" tutorial for the tab.
 const TABS = [
-  { id: "outline", label: "Outline", help: "outline", note: "The Outline tab is built in Phase 6." },
+  { id: "outline", label: "Outline", help: "outline", note: "Loading the outline\u2026" },
   { id: "format", label: "Format", help: "format", note: "The Format tab is built in Phase 9." },
   { id: "material", label: "Material", help: "material", note: "The Material tab is built in Phase 7." },
   { id: "citations", label: "Citations", help: "citations", note: "The Citations tab is built in Phase 8." }
@@ -88,7 +118,19 @@ const ed = {
   activeTab: "outline",
   rightWidth: RIGHT_DEFAULT,
   wasWide: null,
-  wordTimer: null
+  wordTimer: null,
+
+  // Phase 6: the document's stage and what goes with it
+  stage: "drafting",        // "drafting" | "tabs" | "revision"
+  template: null,           // the document's own copy of its template
+  outlineAnswers: {},       // { [sectionId]: { [fieldId]: text } }
+  tabs: [],                 // [{ id, sectionId, title, order, html }]; html is only the starting text, the editors hold the live text
+  activeTabId: null,
+  tabEditors: null,
+  outline: null,            // outlineTab.js controller
+  leftSidebar: null,        // leftSidebar.js controller
+  leftRefreshTimer: null,
+  transitioning: false      // a stage change is running
 };
 
 let ui = {};               // the elements buildDom() makes, by name
@@ -296,8 +338,6 @@ function buildLeftSidebar() {
   close.addEventListener("click", () => setLeftOpen(false));
 
   ui.leftContent = h("div", { class: "ed-left-content", id: "ed-left-content" });
-  ui.leftEmpty = h("p", { class: "tool-hint ed-left-empty", text: "Nothing here yet. This sidebar fills with your document's tabs, and later with argument analysis." });
-  ui.leftContent.appendChild(ui.leftEmpty);
 
   ui.left = h("aside", { class: "ed-left", id: "ed-left", "aria-label": "Left sidebar", "data-open": "false" }, close, ui.leftContent);
 
@@ -414,7 +454,9 @@ function buildDom(root) {
 
   // ---- The typing area ----
   ui.editorEl = h("div", { class: "ed-editor", id: "ed-editor", "aria-label": "Essay" });
-  ui.sheet = h("div", { class: "ed-sheet", id: "ed-sheet" }, ui.editorEl);
+  ui.tabHost = h("div", { class: "ed-tab-host", id: "ed-tab-host" });
+  ui.tabHost.hidden = true;
+  ui.sheet = h("div", { class: "ed-sheet", id: "ed-sheet" }, ui.editorEl, ui.tabHost);
   ui.pageNote = h("p", { class: "ed-page-note", id: "ed-page-note" });
   ui.pageNote.hidden = true;
   ui.scroll = h("div", { class: "ed-scroll ed-pageless", id: "ed-scroll" }, ui.sheet, ui.pageNote);
@@ -445,8 +487,18 @@ function buildDom(root) {
   });
   syncModeButtons();
 
+  ed.tabEditors = createTabEditors({
+    container: ui.tabHost,
+    onChange: onEditorChange,
+    onSelection: onEditorSelection
+  });
+  ed.outline = createOutlineTab({ panel: ui.tabPanels.outline, host: outlineHost });
+  ed.leftSidebar = createLeftSidebar({ container: ui.leftContent, host: leftHost });
+
   selectTab("outline");
   ed.built = true;
+  ed.outline.render();
+  ed.leftSidebar.render();
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -472,9 +524,18 @@ function syncModeButtons() {
 //  Outputs: Applies the format to the selection in the editor. The editor
 //    is given focus first if the selection isn't in it.
 ///////////////////////////////////////////////////////////////////////////
+function currentRich() {
+  if (ed.stage === "tabs" && ed.tabEditors) {
+    const tabRich = ed.tabEditors.getRich(ed.activeTabId);
+    if (tabRich) return tabRich;
+  }
+  return ed.rich;
+}
+
 function applyFormat(command) {
-  if (!ed.rich) return;
-  if (!ed.rich.hasFocus()) ed.rich.focus();
+  const rich = currentRich();
+  if (!rich) return;
+  if (!rich.hasFocus()) rich.focus();
   toggleFormat(command);
   updateToolbarState();
 }
@@ -485,7 +546,8 @@ function applyFormat(command) {
 //  Outputs: Shows which formats are on at the caret or selection
 ///////////////////////////////////////////////////////////////////////////
 function updateToolbarState() {
-  const inEditor = ed.rich && ed.rich.hasFocus();
+  const rich = currentRich();
+  const inEditor = rich && rich.hasFocus();
   ui.tools.forEach(btn => {
     const on = inEditor && formatState(btn.getAttribute("data-cmd"));
     btn.setAttribute("aria-pressed", String(!!on));
@@ -500,13 +562,14 @@ function updateToolbarState() {
 //    otherwise the whole essay's
 ///////////////////////////////////////////////////////////////////////////
 function updateWordCount() {
-  if (!ed.rich) return;
-  const selected = ed.rich.getSelectionText();
+  const rich = currentRich();
+  if (!rich) return;
+  const selected = rich.getSelectionText();
   const selectedCount = selected ? countWords(selected) : 0;
 
   ui.words.textContent = selectedCount > 0
     ? `${formatWords(selectedCount)} selected`
-    : formatWords(countWords(ed.rich.getText()));
+    : formatWords(countWords(rich.getText()));
 }
 
 function scheduleWordCount() {
@@ -534,7 +597,8 @@ function onEditorSelection() {
 //    visual viewport's, which shrinks when the keyboard opens.
 ///////////////////////////////////////////////////////////////////////////
 function keepCaretVisible() {
-  if (!ed.rich || !ed.rich.hasFocus() || !ui.scroll) return;
+  const rich = currentRich();
+  if (!rich || !rich.hasFocus() || !ui.scroll) return;
 
   const selection = window.getSelection && window.getSelection();
   if (!selection || selection.rangeCount === 0) return;
@@ -1009,8 +1073,20 @@ function endSession() {
   ed.title = "";
   ed.revision = 0;
 
+  clearTimeout(ed.leftRefreshTimer);
+  ed.stage = "drafting";
+  ed.template = null;
+  ed.outlineAnswers = {};
+  ed.tabs = [];
+  ed.activeTabId = null;
+  ed.transitioning = false;
+
   if (ed.built) {
+    ed.tabEditors.clear();
+    ed.leftSidebar.reset();
+    ed.rich.setEditable(true);
     ed.rich.setHtml("");
+    applyStageUi();
     ui.title.value = "";
     ui.words.textContent = formatWords(0);
     hideNotice();
@@ -1079,8 +1155,24 @@ function loadContent(record) {
   ed.title = typeof record.title === "string" && record.title.trim() ? record.title : "Untitled document";
   ed.revision = Number.isInteger(record.revision) ? record.revision : 0;
   ui.title.value = ed.title;
+
+  // Stage, template, outline answers, and tabs (Phase 6). Everything read
+  // from storage is checked, so a damaged record can't break the screen.
+  const template = record.template ? normalizeLoadedTemplate(record.template) : null;
+  ed.template = template && template.sections.length ? template : null;
+  ed.outlineAnswers = normalizeAnswers(record.outlineAnswers);
+
+  let stage = normalizeStage(record.stage);
+  const tabs = stage === "tabs" ? normalizeTabs(record.tabs) : [];
+  if (stage === "tabs" && tabs.length === 0) stage = "drafting";
+  ed.stage = stage;
+  ed.tabs = tabs;
+  ed.activeTabId = tabs.length ? tabs[0].id : null;
+
+  ed.tabEditors.clear();
+  ed.leftSidebar.reset();
   ed.rich.setHtml(typeof record.mainHtml === "string" ? record.mainHtml : "");
-  updateWordCount();
+  applyStageUi();
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1091,7 +1183,13 @@ function loadContent(record) {
 function startAutosave(uid, docId) {
   ed.autosave = createAutosave({
     docId,
-    collect: () => ({ mainHtml: ed.rich.getHtml() }),
+    collect: () => ({
+      mainHtml: ed.rich.getHtml(),
+      stage: ed.stage,
+      template: ed.template,
+      outlineAnswers: ed.outlineAnswers,
+      tabs: collectTabs()
+    }),
     getRevision: () => ed.revision,
     setRevision: (n) => { ed.revision = n; },
     save: (id, expected, data) => saveDocumentWithRevision(id, expected, data),
@@ -1107,7 +1205,7 @@ function startAutosave(uid, docId) {
     // "Save mine as a copy"
     saveCopy: async (data) => {
       const copyTitle = `Copy of ${ed.title}`.slice(0, MAX_TITLE_CHARS);
-      await createDocumentRecord(uid, { ...data, title: copyTitle, stage: "drafting" });
+      await createDocumentRecord(uid, { ...data, title: copyTitle });
       showNotice(`Your version was saved as \u201C${copyTitle}\u201D. You'll find it on the Home screen.`, { sticky: true });
     },
 
@@ -1170,13 +1268,13 @@ async function openDocument(record) {
 
   // ---- Show it ----
   ed.docId = record.id;
-  loadContent(restore ? { ...fresh, mainHtml: backup.data.mainHtml } : fresh);
+  loadContent(restore ? { ...fresh, ...backup.data } : fresh);
   hideNotice();
   startAutosave(user.uid, record.id);
   renderStatus({ state: "saved", text: "Saved", detail: "" }); // clear anything left from the last document
   if (restore) ed.autosave.markDirty();
 
-  ed.leftOpen = false;
+  ed.leftOpen = ed.stage === "tabs" && isWide();
   ed.rightOpen = false;
   selectTab("outline");
   setState({ currentDocId: record.id });
@@ -1185,6 +1283,456 @@ async function openDocument(record) {
 
   if (!isTouchDevice()) ed.rich.focus();
 }
+
+///////////////////////////////////////////////////////////////////////////
+// Stages: tabs, the outline, and revision (Phase 6)
+///////////////////////////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: collectTabs
+//  Inputs: None
+//  Outputs: The tabs with their live text read from each tab's editor ([]
+//    outside the tabs stage)
+///////////////////////////////////////////////////////////////////////////
+function collectTabs() {
+  if (ed.stage !== "tabs" || !ed.tabEditors) return [];
+  return ed.tabs.map(t => ({
+    id: t.id,
+    sectionId: t.sectionId,
+    title: t.title,
+    order: t.order,
+    html: ed.tabEditors.getHtml(t.id)
+  }));
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: applyStageUi
+//  Inputs: None
+//  Outputs: Shows the right typing area for the stage (the main editor, or
+//    the active tab's editor) and redraws the Outline tab and the left
+//    sidebar
+///////////////////////////////////////////////////////////////////////////
+function applyStageUi() {
+  const tabsStage = ed.stage === "tabs";
+  ui.editorEl.hidden = tabsStage;
+  ui.tabHost.hidden = !tabsStage;
+
+  if (tabsStage) {
+    ed.tabEditors.sync(ed.tabs);
+    ed.tabEditors.show(ed.activeTabId);
+  } else {
+    ed.tabEditors.clear();
+  }
+
+  ed.outline.render();
+  ed.leftSidebar.render();
+  updateWordCount();
+  updateToolbarState();
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: setEditing
+//  Inputs: on (boolean)
+//  Outputs: Turns typing on or off in every editor. Off while a stage change
+//    runs, so nothing can be typed between reading the text and saving it.
+///////////////////////////////////////////////////////////////////////////
+function setEditing(on) {
+  ed.transitioning = !on;
+  ed.rich.setEditable(on);
+  ed.tabEditors.setEditable(on);
+  ui.save.disabled = !on;
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: stageProblem
+//  Inputs: err (from commitStageChange)
+//  Outputs: Shows why a stage change didn't happen. Nothing was changed.
+///////////////////////////////////////////////////////////////////////////
+function stageProblem(err) {
+  const code = err && err.code;
+  console.error("EDITOR: stage change failed:", code || (err && err.name));
+
+  if (code === "revision-conflict") {
+    showNotice("This document was changed on another device or browser tab, so nothing was changed here. Save your work, reopen the document, and try again.", { sticky: true });
+  } else if (code === "not-found") {
+    showNotice("This document no longer exists, so it can't be changed.", { sticky: true });
+  } else {
+    showNotice("Couldn't reach the server, so nothing was changed. Check your connection and try again.", { sticky: true });
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: scheduleLeftRefresh
+//  Inputs: None
+//  Outputs: Redraws the left sidebar's "Points to cover" shortly after the
+//    student stops typing in the Outline tab
+///////////////////////////////////////////////////////////////////////////
+function scheduleLeftRefresh() {
+  clearTimeout(ed.leftRefreshTimer);
+  ed.leftRefreshTimer = setTimeout(() => {
+    ed.leftRefreshTimer = null;
+    if (ed.leftSidebar) ed.leftSidebar.refreshPoints();
+  }, 300);
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: selectDocTab
+//  Inputs: tabId
+//  Outputs: Makes that tab the one being typed in. The document is saved
+//    first, as Architecture 7.3 asks for on a tab switch.
+///////////////////////////////////////////////////////////////////////////
+function selectDocTab(tabId) {
+  if (ed.stage !== "tabs" || !ed.tabs.some(t => t.id === tabId)) return;
+  ed.activeTabId = tabId;
+  ed.tabEditors.show(tabId);
+  updateWordCount();
+  updateToolbarState();
+  if (ed.autosave) ed.autosave.flush();
+  if (isWide() && !isTouchDevice()) {
+    const rich = ed.tabEditors.getRich(tabId);
+    if (rich) rich.focus();
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: importTemplate
+//  Inputs: templateId
+//  Outputs: Promise of { ok, message }. Copies a snapshot of the template
+//    into this document (so later edits to the template can't disturb it).
+//    A DBQ template's packet pages are copied into the document's sources.
+///////////////////////////////////////////////////////////////////////////
+async function importTemplate(templateId) {
+  const docId = ed.docId;
+  const token = ed.openToken;
+  const fail = (message) => ({ ok: false, message });
+
+  let record;
+  try {
+    record = await getTemplateRecord(templateId);
+  } catch (err) {
+    console.error("EDITOR: couldn't read the template:", err);
+    return fail("Couldn't read that template. Try again in a moment.");
+  }
+  if (token !== ed.openToken) return fail("");
+  if (!record) return fail("That template couldn't be found. It may have been deleted.");
+
+  const template = normalizeLoadedTemplate(record);
+  if (!template.sections.length) return fail("That template has no sections to use.");
+
+  if (record.hasPacket === true) {
+    try {
+      await copyAllSources("template", templateId, "document", docId, { fromTemplate: true });
+    } catch (err) {
+      console.error("EDITOR: couldn't copy the packet:", err);
+      return fail("Couldn't copy the template's document packet. Try again in a moment.");
+    }
+    if (token !== ed.openToken) return fail("");
+  }
+
+  ed.template = { ...template, sourceTemplateId: templateId };
+  ed.outlineAnswers = {};
+  ed.autosave.markDirty();
+  ed.outline.render();
+  ed.leftSidebar.render();
+  ed.autosave.flush();
+  return { ok: true, message: "" };
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: removeTemplate
+//  Inputs: None
+//  Outputs: Promise of { ok, message }. Removes the document's template and
+//    outline answers, and any packet sources that came from the template.
+///////////////////////////////////////////////////////////////////////////
+async function removeTemplate() {
+  const docId = ed.docId;
+  const token = ed.openToken;
+
+  try {
+    const sources = await listSavedSources("document", docId);
+    for (const source of sources) {
+      if (source.fromTemplate === true) await removeSource("document", docId, source.id);
+    }
+  } catch (err) {
+    console.error("EDITOR: couldn't remove the template's packet:", err);
+    return { ok: false, message: "Couldn't remove the template's document packet. Try again in a moment." };
+  }
+  if (token !== ed.openToken) return { ok: false, message: "" };
+
+  ed.template = null;
+  ed.outlineAnswers = {};
+  ed.autosave.markDirty();
+  ed.outline.render();
+  ed.leftSidebar.render();
+  ed.autosave.flush();
+  return { ok: true, message: "" };
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: setAnswer
+//  Inputs: sectionId, fieldId, text
+//  Outputs: Records an outline answer and marks the document unsaved.
+//    Empty answers aren't stored.
+///////////////////////////////////////////////////////////////////////////
+function setAnswer(sectionId, fieldId, text) {
+  const mine = ed.outlineAnswers[sectionId] || {};
+  if (text === "") delete mine[fieldId];
+  else mine[fieldId] = text;
+
+  if (Object.keys(mine).length) ed.outlineAnswers[sectionId] = mine;
+  else delete ed.outlineAnswers[sectionId];
+
+  if (ed.autosave) ed.autosave.markDirty();
+  scheduleLeftRefresh();
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: applyToDocument
+//  Inputs: None
+//  Outputs: Promise. Moves the document from "drafting" to "tabs": one tab
+//    per template section, with any text already in the editor in a Draft
+//    tab first. Warns (and then proceeds) if some sections are empty.
+///////////////////////////////////////////////////////////////////////////
+async function applyToDocument() {
+  if (ed.stage !== "drafting" || !ed.template || ed.transitioning) return;
+  const token = ed.openToken;
+
+  const empty = emptySections(ed.template, ed.outlineAnswers);
+  if (empty.length) {
+    const many = empty.length === 1 ? "One section has" : `${empty.length} sections have`;
+    const go = await confirmDialog({
+      title: "Some sections are empty",
+      message: `${many} no outline answers yet. You can still apply the outline now and fill them in later from the Outline tab.`,
+      confirmLabel: "Apply anyway"
+    });
+    if (!go || token !== ed.openToken) return;
+  }
+
+  const tabs = buildTabs(ed.template, ed.rich.getHtml());
+  ed.tabs = tabs;
+  ed.activeTabId = tabs.find(t => t.sectionId !== DRAFT_ID) ? tabs.find(t => t.sectionId !== DRAFT_ID).id : tabs[0].id;
+  ed.stage = "tabs";
+  ed.rich.setHtml(""); // any text now lives in the Draft tab
+
+  ed.leftSidebar.reset();
+  applyStageUi();
+  ed.autosave.markDirty();
+  setLeftOpen(true);
+  ed.autosave.flush();
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: askDraftPlacement
+//  Inputs: None
+//  Outputs: Promise of "start", "end", "omit", or null (cancelled)
+///////////////////////////////////////////////////////////////////////////
+function askDraftPlacement() {
+  return askChoice({
+    title: "Where should your Draft text go?",
+    paragraphs: [
+      "The Draft tab has text in it. Choose where it goes in the combined essay.",
+      "If you leave it out, it isn't lost: it stays in the saved copy, and Return to tabs brings it back."
+    ],
+    actions: [
+      { label: "Cancel", className: "btn-secondary", value: null, autofocus: true },
+      { label: "Leave it out", className: "btn-secondary", value: "omit" },
+      { label: "At the end", className: "btn-secondary", value: "end" },
+      { label: "At the start", className: "btn-primary", value: "start" }
+    ],
+    dismissValue: null
+  });
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: progressToRevision
+//  Inputs: None
+//  Outputs: Promise. Moves the document from "tabs" to "revision"
+//    (Architecture 7.7):
+//    1. save what is there; 2. ask where the Draft text goes (only if the
+//    Draft tab has text); 3. merge the tabs in order, skipping empty ones;
+//    4. check the merged text is exactly the tabs' text; 5. in ONE
+//    transaction write a before-revision snapshot, set mainHtml, clear tabs
+//    and set the stage; 6. only then drop the tab editors. If any step
+//    fails, nothing has changed and the tabs are still there.
+///////////////////////////////////////////////////////////////////////////
+async function progressToRevision() {
+  if (ed.stage !== "tabs" || ed.transitioning || !ed.autosave) return;
+  const token = ed.openToken;
+
+  const saved = await ed.autosave.flush();
+  if (token !== ed.openToken) return;
+  if (!saved) {
+    showNotice("Your tabs couldn't be saved yet, so they weren't combined. Try again once the status says Saved.", { sticky: true });
+    return;
+  }
+
+  const tabsNow = collectTabs();
+  const draft = tabsNow.find(t => t.sectionId === DRAFT_ID);
+  let placement = "end";
+  if (draft && !isBlankHtml(draft.html)) {
+    placement = await askDraftPlacement();
+    if (!placement || token !== ed.openToken) return;
+  }
+
+  const merged = mergeTabs(tabsNow, placement);
+  if (!merged.html) {
+    const go = await confirmDialog({
+      title: "Every tab is empty",
+      message: "There is no text to combine. Continue to the revision stage with an empty document?",
+      confirmLabel: "Continue"
+    });
+    if (!go || token !== ed.openToken) return;
+  }
+
+  setEditing(false);
+  const oldMain = ed.rich.getHtml();
+
+  // Load the merged text into the (hidden) main editor and check it, before
+  // anything is written.
+  ed.rich.setHtml(merged.html);
+  if (merged.includedHtml.length && !verifyMerge(ed.rich.getText(), merged.includedHtml)) {
+    ed.rich.setHtml(oldMain);
+    setEditing(true);
+    showNotice("The combined text didn't match your tabs, so nothing was changed. Your tabs are untouched.", { sticky: true });
+    return;
+  }
+
+  let newRevision;
+  try {
+    newRevision = await commitStageChange(ed.docId, ed.revision, {
+      snapshot: { kind: "before-revision", mainHtml: oldMain, tabs: tabsNow },
+      fields: { mainHtml: merged.html, tabs: [], stage: "revision" }
+    });
+  } catch (err) {
+    if (token === ed.openToken) {
+      ed.rich.setHtml(oldMain);
+      setEditing(true);
+      stageProblem(err);
+    }
+    return;
+  }
+  if (token !== ed.openToken) return;
+
+  // It is saved. Now the local tab copies can go.
+  ed.revision = newRevision;
+  ed.stage = "revision";
+  ed.tabs = [];
+  ed.activeTabId = null;
+  ed.leftSidebar.reset();
+  ed.autosave.resetClean();
+  setEditing(true);
+  setLeftOpen(false);
+  applyStageUi();
+  showNotice("Your tabs were combined into one document. Return to tabs, in the left sidebar, undoes this.", { sticky: true });
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: returnToTabs
+//  Inputs: None
+//  Outputs: Promise. Moves the document from "revision" back to "tabs" by
+//    restoring the newest before-revision snapshot, after a warning that
+//    edits made since will be lost.
+///////////////////////////////////////////////////////////////////////////
+async function returnToTabs() {
+  if (ed.stage !== "revision" || ed.transitioning || !ed.autosave) return;
+  const token = ed.openToken;
+
+  const go = await confirmDialog({
+    title: "Return to tabs?",
+    message: "Your tabs will be restored exactly as they were before you moved to the revision stage. Any edits you have made to the combined essay since then will be lost.",
+    confirmLabel: "Return to tabs",
+    danger: true
+  });
+  if (!go || token !== ed.openToken) return;
+
+  setEditing(false);
+  await ed.autosave.whenIdle();
+  if (token !== ed.openToken) return;
+
+  let snapshot;
+  try {
+    snapshot = await getLatestSnapshot(ed.docId, "before-revision");
+  } catch (err) {
+    setEditing(true);
+    stageProblem(err);
+    return;
+  }
+
+  const tabs = snapshot ? normalizeTabs(snapshot.tabs) : [];
+  if (!tabs.length) {
+    setEditing(true);
+    showNotice("No saved copy of your tabs was found, so the document stays in the revision stage.", { sticky: true });
+    return;
+  }
+
+  // Edits made since are being thrown away on purpose; if the change fails,
+  // they are marked unsaved again.
+  const hadChanges = ed.autosave.isDirty();
+  ed.autosave.discardBackup();
+
+  const mainHtml = typeof snapshot.mainHtml === "string" ? snapshot.mainHtml : "";
+  let newRevision;
+  try {
+    newRevision = await commitStageChange(ed.docId, ed.revision, {
+      fields: { mainHtml, tabs, stage: "tabs" }
+    });
+  } catch (err) {
+    if (token === ed.openToken) {
+      if (hadChanges) ed.autosave.markDirty();
+      setEditing(true);
+      stageProblem(err);
+    }
+    return;
+  }
+  if (token !== ed.openToken) return;
+
+  ed.revision = newRevision;
+  ed.stage = "tabs";
+  ed.tabs = tabs;
+  ed.activeTabId = tabs.find(t => t.sectionId !== DRAFT_ID) ? tabs.find(t => t.sectionId !== DRAFT_ID).id : tabs[0].id;
+  ed.rich.setHtml(mainHtml);
+  ed.leftSidebar.reset();
+  ed.autosave.resetClean();
+  setEditing(true);
+  applyStageUi();
+  if (isWide()) setLeftOpen(true);
+  showNotice("Your tabs were restored.", { sticky: true });
+}
+
+// What the Outline tab and the left sidebar may ask of this screen.
+const outlineHost = {
+  getDoc: () => ({ stage: ed.stage, template: ed.template, outlineAnswers: ed.outlineAnswers }),
+  listTemplates: () => listUserTemplates(state.currentUser.uid),
+  importTemplate,
+  removeTemplate,
+  setAnswer,
+  applyToDocument,
+  confirm: confirmDialog
+};
+
+const leftHost = {
+  getDoc: () => ({
+    stage: ed.stage,
+    template: ed.template,
+    tabs: ed.tabs,
+    activeTabId: ed.activeTabId,
+    outlineAnswers: ed.outlineAnswers
+  }),
+  getDocId: () => ed.docId,
+  selectTab: selectDocTab,
+  getTabText: (id) => {
+    const rich = ed.tabEditors.getRich(id);
+    return rich ? rich.getText() : "";
+  },
+  insertFromOutline: (id, lines) => {
+    const rich = ed.tabEditors.getRich(id);
+    if (!rich) return;
+    rich.insertParagraphs(lines);
+    if (!isWide()) setLeftOpen(false);
+  },
+  progressToRevision,
+  returnToTabs
+};
 
 ///////////////////////////////////////////////////////////////////////////
 // Starting up
@@ -1280,6 +1828,9 @@ const editorApi = {
   collapseLeftSidebar: () => setLeftOpen(false),
   getLeftContent: () => (ui.leftContent || null),
   selectTab: (id) => selectTab(id),
+  getStage: () => ed.stage,
+  getTemplate: () => ed.template,
+  getOutlineAnswers: () => ed.outlineAnswers,
   getTabPanel: (id) => (ui.tabPanels ? ui.tabPanels[id] || null : null)
 };
 
