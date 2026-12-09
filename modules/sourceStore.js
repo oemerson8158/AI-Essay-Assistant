@@ -200,6 +200,37 @@ async function loadSourcePages(parentKind, parentId, sourceId) {
 }
 
 ///////////////////////////////////////////////////////////////////////////
+//  Function: loadVectorGroups
+//  Inputs: parentKind, parentId, sourceId
+//  Outputs: Promise<[{ n, items, model }]> — the source's saved vector
+//    groups, in order. Each item is { p, s, e, v } (page index, start and
+//    end offsets, base64 vector).
+///////////////////////////////////////////////////////////////////////////
+function loadVectorGroups(parentKind, parentId, sourceId) {
+  return listSourceGroups(parentKind, parentId, sourceId, "vectors");
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: saveVectorGroup
+//  Inputs: parentKind, parentId, sourceId, n (the group number, from 0),
+//    items ([{ p, s, e, v }], up to 100), model (the embedding tag)
+//  Outputs: Promise — resolves when saved
+///////////////////////////////////////////////////////////////////////////
+function saveVectorGroup(parentKind, parentId, sourceId, n, items, model) {
+  return saveSourceGroup(parentKind, parentId, sourceId, "vectors", n, { items, model });
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: setIndexState
+//  Inputs: parentKind, parentId, sourceId, fields (indexStatus,
+//    embeddingModel, chunkCount, chunkingVersion)
+//  Outputs: Promise — resolves when saved
+///////////////////////////////////////////////////////////////////////////
+function setIndexState(parentKind, parentId, sourceId, fields) {
+  return updateSourceRecord(parentKind, parentId, sourceId, fields);
+}
+
+///////////////////////////////////////////////////////////////////////////
 //  Function: renameSource
 //  Inputs: parentKind, parentId, sourceId, name
 //  Outputs: Promise — resolves when renamed
@@ -327,6 +358,9 @@ export {
   listSavedSources,
   getSource,
   loadSourcePages,
+  loadVectorGroups,
+  saveVectorGroup,
+  setIndexState,
   renameSource,
   removeSource,
   removeIncompleteSources,

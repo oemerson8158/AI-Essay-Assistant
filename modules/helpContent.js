@@ -49,11 +49,21 @@ const HELP_CONTENT = {
   },
   material: {
     title: "The Material tab",
-    steps: [SAMPLE, "The Material tab is built in Phase 7."]
+    steps: [
+      "Press Add source files and choose the articles or readings you are writing about. You can pick several at once. Only the text of .txt, .pdf, and .docx files is read, so images and maps are left out.",
+      "Each source shows a status: Reading, then Indexing, then Ready. Indexing is what lets the quote finder search a source by meaning, and it takes a moment. If it says Index failed, press Retry.",
+      "Click a source's name to read it here. Use Previous and Next, jump to a page, or search for a word. Press Back to return to your list.",
+      "Rename changes a source's name, and Remove deletes the source and its search data. A source marked From template came with your template."
+    ]
   },
   citations: {
     title: "The Citations tab",
-    steps: [SAMPLE, "The Citations tab is built in Phase 8."]
+    steps: [
+      "The quote finder searches the sources in your Material tab. Describe what the quote says in your own words, for example, a statistic about phone use in class, and press Find Quote.",
+      "The words you get back are copied exactly from your source, and the app checks that before it shows them. If it can't find a match, it says so rather than guessing.",
+      "Copy puts the quote on your clipboard. Show in source opens the source on that page with the quote marked, so you can check the context before you use it.",
+      "The citation generator is added in a later phase."
+    ]
   },
   wizard: {
     title: "Making a template",

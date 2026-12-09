@@ -72,6 +72,8 @@ import { confirmDialog } from "./modal.js";
 import { createTabEditors } from "./tabEditors.js";
 import { createOutlineTab } from "./outlineTab.js";
 import { createLeftSidebar } from "./leftSidebar.js";
+import { createMaterialTab } from "./materialTab.js";
+import { createCitationsTab } from "./citationsTab.js";
 import { normalizeLoadedTemplate } from "./templateOps.js";
 import { copyAllSources, listSavedSources, removeSource } from "./sourceStore.js";
 import {
@@ -99,7 +101,7 @@ const KEY_STEP = 16;
 const TABS = [
   { id: "outline", label: "Outline", help: "outline", note: "Loading the outline\u2026" },
   { id: "format", label: "Format", help: "format", note: "The Format tab is built in Phase 9." },
-  { id: "material", label: "Material", help: "material", note: "The Material tab is built in Phase 7." },
+  { id: "material", label: "Material", help: "material", note: "Loading your sources\u2026" },
   { id: "citations", label: "Citations", help: "citations", note: "The Citations tab is built in Phase 8." }
 ];
 
@@ -129,6 +131,8 @@ const ed = {
   tabEditors: null,
   outline: null,            // outlineTab.js controller
   leftSidebar: null,        // leftSidebar.js controller
+  material: null,           // materialTab.js controller (Phase 7)
+  citations: null,          // citationsTab.js controller (Phase 7)
   leftRefreshTimer: null,
   transitioning: false      // a stage change is running
 };
@@ -494,6 +498,12 @@ function buildDom(root) {
   });
   ed.outline = createOutlineTab({ panel: ui.tabPanels.outline, host: outlineHost });
   ed.leftSidebar = createLeftSidebar({ container: ui.leftContent, host: leftHost });
+
+  // Phase 7: the Material tab and the Citations tab (quote finder). Each
+  // takes over its panel, replacing the "built in a later phase" note.
+  ui.tabPanels.material.textContent = "";
+  ed.material = createMaterialTab({ panel: ui.tabPanels.material, host: materialHost });
+  ed.citations = createCitationsTab({ panel: ui.tabPanels.citations, host: citationsHost });
 
   selectTab("outline");
   ed.built = true;
@@ -1084,6 +1094,8 @@ function endSession() {
   if (ed.built) {
     ed.tabEditors.clear();
     ed.leftSidebar.reset();
+    ed.material.close();
+    ed.citations.refresh();
     ed.rich.setEditable(true);
     ed.rich.setHtml("");
     applyStageUi();
@@ -1280,6 +1292,7 @@ async function openDocument(record) {
   setState({ currentDocId: record.id });
   showScreen("editor");
   onViewportChange();
+  ed.material.open(record.id); // loads the document's sources and indexes any that need it
 
   if (!isTouchDevice()) ed.rich.focus();
 }
@@ -1431,6 +1444,7 @@ async function importTemplate(templateId) {
 
   ed.template = { ...template, sourceTemplateId: templateId };
   ed.outlineAnswers = {};
+  if (record.hasPacket === true) ed.material.reload(); // the packet's pages are now in Material, and get indexed
   ed.autosave.markDirty();
   ed.outline.render();
   ed.leftSidebar.render();
@@ -1461,6 +1475,7 @@ async function removeTemplate() {
 
   ed.template = null;
   ed.outlineAnswers = {};
+  ed.material.reload(); // any packet sources that came with the template are gone
   ed.autosave.markDirty();
   ed.outline.render();
   ed.leftSidebar.render();
@@ -1708,6 +1723,27 @@ const outlineHost = {
   setAnswer,
   applyToDocument,
   confirm: confirmDialog
+};
+
+// What the Material tab and the Citations tab may ask of this screen.
+const materialHost = {
+  getOpenToken: () => ed.openToken,
+  onChange: () => { if (ed.citations) ed.citations.refresh(); }
+};
+
+const citationsHost = {
+  getAllSources: () => ed.material.getSources(),
+  getReadySources: () => ed.material.getReadySources(),
+  getData: () => ed.material.getData(),
+  getOpenToken: () => ed.openToken,
+
+  // "Show in source": switch to the Material tab (opening the drawer on a
+  // narrow screen) and open the source on the quote's page with it marked.
+  showInSource: (args) => {
+    selectTab("material");
+    if (!isWide()) setRightOpen(true);
+    ed.material.showInSource(args);
+  }
 };
 
 const leftHost = {

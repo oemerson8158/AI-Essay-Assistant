@@ -388,11 +388,88 @@ async function suggestTransition({ fromIdea, toIdea, methodId, setStatus = () =>
   return { ok: true, suggestion, explanation };
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: embedTexts
+//  Inputs: { texts (1 to 32 strings), kind ("passage" | "query"),
+//    setStatus, isStale, shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, vectors: [base64], model }   — one vector per text, in order
+//    { ok: false, message }                   — fit to show the student
+//    { ok: false, cancelled: true }
+//  Summary: Asks /embed (Workers AI) for vectors. These calls do NOT go
+//    through the shared AI queue: embeddings use Workers AI, not the
+//    per-minute Groq budget, so indexing a source never makes a quote search
+//    or an analysis wait. (A rate-limit reply is still waited out.) The
+//    caller decides how many run at once; the indexer uses two.
+///////////////////////////////////////////////////////////////////////////
+async function embedTexts({ texts, kind, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await sendWithRetry({
+    path: "/embed",
+    body: { texts, kind },
+    label: "Indexing...",
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't reach the search service right now. Try again in a moment."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.message || "The search service had a problem. Try again in a moment." };
+
+  const { vectors, model } = result.data;
+  if (!Array.isArray(vectors) || vectors.length !== texts.length || !vectors.every(v => typeof v === "string") || typeof model !== "string") {
+    console.error("EMBED: invalid worker result format");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+
+  return { ok: true, vectors, model };
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: pickQuote
+//  Inputs: { description, candidates ([string], up to 8), retry (boolean),
+//    setStatus, isStale, shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, found: true, index, quote }
+//    { ok: true, found: false }               — the AI says nothing fits
+//    { ok: false, message }
+//    { ok: false, cancelled: true }
+//  Summary: Asks /quote/pick which candidate best fits the description and
+//    for the quote. The answer is NOT trusted: quoteSearch.js verifies the
+//    quote against the source before anything is shown.
+///////////////////////////////////////////////////////////////////////////
+async function pickQuote({ description, candidates, retry = false, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await requestWithRetry({
+    path: "/quote/pick",
+    body: { description, candidates, retry },
+    label: "Finding a quote...",
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't search for a quote right now. Try again in a moment."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.tooLong ? (result.message || "That description is too long. Try a shorter one.") : result.message };
+
+  const data = result.data;
+  if (data.found === false) return { ok: true, found: false };
+  if (data.found !== true || !Number.isInteger(data.index) || typeof data.quote !== "string") {
+    console.error("QUOTE: invalid worker result format");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+
+  return { ok: true, found: true, index: data.index, quote: data.quote };
+}
+
 export {
   workerFetch,
   ensureAiNotice,
   splitIntoSections,
   requestWithRetry,
+  sendWithRetry,
   suggestTransition,
+  embedTexts,
+  pickQuote,
   WORKER_BASE_URL
 };

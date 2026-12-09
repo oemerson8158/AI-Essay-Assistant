@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Quote finder check</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 800px; margin: 0 auto; }
+        .summary { font-weight: bold; }
+        .pass { color: #2f6b23; }
+        .fail { color: var(--color-danger-text); font-weight: bold; }
+        ul { font-size: 0.9em; line-height: 1.5; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Quote finder check</h1>
+        <p class="tool-hint">Developer page for the quote finder's logic (Phase 7): the sentence splitter, chunking, vector math, the quote verifier (including a deliberately altered quote that must be rejected), the indexer's resume behavior, and the search pipeline. It uses fake embeddings and a fake AI, so it needs no sign-in, touches no data, and spends no AI budget. Open it on the iPad too. For the real-AI evaluation (Build Plan 7.8), use <code>quote-eval.html</code>.</p>
+        <p id="summary" class="summary">Running...</p>
+        <ul id="results"></ul>
+    </main>
+
+    <script type="module">
+        import { splitSentences } from "../modules/sentences.js";
+        import { chunkPage, chunkSource, chunkText, MAX_CHUNK_CHARS } from "../modules/chunking.js";
+        import * as V from "../modules/vectors.js";
+        import * as Q from "../modules/quoteVerify.js";
+        import { findQuote, NOT_FOUND_MESSAGE } from "../modules/quoteSearch.js";
+        import { indexSource, EMBEDDING_TAG } from "../modules/indexer.js";
+
+        const results = document.getElementById("results");
+        let failures = 0;
+        const check = (condition, name) => {
+            if (!condition) failures++;
+            const li = document.createElement("li");
+            li.className = condition ? "pass" : "fail";
+            li.textContent = `${condition ? "PASS" : "FAIL"}: ${name}`;
+            results.appendChild(li);
+        };
+        const sentences = t => splitSentences(t).map(s => t.slice(s.start, s.end));
+
+        // ---- Sentences ----
+        const t = "Dr. Smith went to Washington. He met J. K. Rowling there! Was it fun? Yes, it was. See Fig. 3 for details.\n\nNew paragraph here.";
+        const s = sentences(t);
+        check(s[0] === "Dr. Smith went to Washington.", "\"Dr.\" does not end a sentence");
+        check(s[1] === "He met J. K. Rowling there!", "initials do not end a sentence");
+        check(s[2] === "Was it fun?" && s[3] === "Yes, it was.", "? and . end sentences");
+        check(s.some(x => x.startsWith("See Fig. 3")), "\"Fig.\" does not end a sentence");
+        check(s[s.length - 1] === "New paragraph here.", "a blank line ends a sentence");
+        check(sentences("It cost 3.5 million. Wow.").length === 2, "a decimal point does not end a sentence");
+        check(sentences("").length === 0, "empty text has no sentences");
+
+        // ---- Chunking ----
+        const page = "First sentence is here. Second sentence follows it. Third one arrives now. Fourth is next. Fifth ends it. Sixth is last.";
+        const chunks = chunkPage(page, 4);
+        check(chunks.length >= 2 && chunks.every(c => c.p === 4), "chunks carry the page index");
+        check(chunks.every(c => c.e - c.s <= MAX_CHUNK_CHARS), "no chunk is over the size limit");
+        check(chunks.every((c, i) => i === 0 || (c.s < chunks[i - 1].e && c.s > chunks[i - 1].s)), "chunks overlap and always move forward");
+        const covered = new Set();
+        chunks.forEach(c => { for (let i = c.s; i < c.e; i++) covered.add(i); });
+        check(splitSentences(page).every(x => { for (let i = x.start; i < x.end; i++) if (!covered.has(i)) return false; return true; }), "every sentence is covered by some chunk");
+        check(chunkText(page, chunks[0]).startsWith("First sentence"), "a chunk's text is re-cut from the page");
+        const unpunctuated = chunkPage("word ".repeat(400).trim(), 0);
+        check(unpunctuated.length > 1 && unpunctuated.every(c => c.e - c.s <= 650), "text with no punctuation is still cut small");
+        check(chunkPage("Only one sentence here.", 0).length === 1 && chunkPage("", 0).length === 0, "one sentence gives one chunk; nothing gives none");
+
+        // ---- Vectors ----
+        const make = seed => { const v = new Int8Array(768); for (let i = 0; i < 768; i++) v[i] = Math.round(Math.sin(seed * (i + 1)) * 100); return v; };
+        const a = make(1), b = make(2);
+        check(V.base64ToInt8(V.int8ToBase64(a)).every((x, i) => x === a[i]), "vectors survive base64, including negative values");
+        check(V.base64ToInt8("abc") === null, "a damaged vector is rejected");
+        const items = V.decodeItems([{ p: 0, s: 0, e: 5, v: V.int8ToBase64(a) }, { p: 0, s: 5, e: 9, v: V.int8ToBase64(b) }, { p: 0, s: 9, e: 12, v: "zzz" }]);
+        check(items.length === 2, "decoding skips a damaged entry");
+        const hits = V.topK(V.toQuery(V.int8ToBase64(a)), [{ sourceId: "x", entries: items }], 5, 0.5);
+        check(hits.length >= 1 && hits[0].s === 0 && hits[0].score > 0.99, "the identical vector scores highest");
+
+        // ---- Verification ----
+        const src = "The \u201cquick\u201d brown fox\u2014said to be well-\nknown\u2014jumped over the lazy dog.  Then\nit \ufb01nished.";
+        let r = Q.verifyQuote('The "quick" brown fox', src);
+        check(r.ok && src.slice(r.start, r.end) === "The \u201cquick\u201d brown fox", "curly and straight quotes match, and the source's own words come back");
+        check(Q.verifyQuote("said to be well-known \u2014 jumped over the lazy dog.", src).ok, "hyphenation across a line and dash spacing match");
+        check(Q.verifyQuote("the lazy dog. Then it finished", src).ok, "whitespace and line breaks are ignored");
+        check(!Q.verifyQuote("jumped over the lazy cat.", src).ok, "an ALTERED quote is rejected");
+        check(!Q.verifyQuote("jumped over the the lazy dog", src).ok, "a quote with an added word is rejected");
+        check(!Q.verifyQuote("jumped over lazy dog", src).ok, "a quote with a missing word is rejected");
+        check(!Q.verifyQuote("Jumped over the lazy dog", src).ok, "a quote with changed capitalization is rejected");
+        check(Q.verifyQuote("lazy dog", src).reason === "too_short", "a two-word \"quote\" is too short to trust");
+        check(Q.verifyQuote("", src).reason === "empty", "an empty quote is rejected");
+
+        // ---- Indexing (fake embeddings, in-memory store) ----
+        const pages = Array.from({ length: 40 }, (_, i) => ({ index: i, label: String(i + 1), text: Array.from({ length: 12 }, (_, j) => `Page ${i} sentence ${j} talks about subject number ${i * 12 + j} in some detail.`).join(" ") }));
+        const plan = chunkSource(pages);
+        const fakeVec = text => { const v = new Int8Array(768); let h = 0; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) % 100003; for (let i = 0; i < 768; i++) v[i] = Math.round(Math.sin((h % 997 + 1) * (i + 1) * 0.013) * 100) || 1; return V.int8ToBase64(v); };
+        const makeDeps = (failOn = 0) => {
+            const store = new Map(); let calls = 0, inflight = 0, maxInflight = 0;
+            return {
+                store, stats: () => ({ calls, maxInflight }),
+                deps: {
+                    embed: async ({ texts }) => { calls++; inflight++; maxInflight = Math.max(maxInflight, inflight); await new Promise(r => setTimeout(r, 2)); inflight--; return failOn && calls === failOn ? { ok: false, message: "boom" } : { ok: true, vectors: texts.map(fakeVec), model: EMBEDDING_TAG }; },
+                    loadGroups: async () => [...store.values()].sort((x, y) => x.n - y.n),
+                    saveGroup: async (pk, pid, sid, n, groupItems, model) => { store.set(n, { n, items: groupItems, model }); },
+                    setState: async () => { }
+                }
+            };
+        };
+        let d = makeDeps();
+        let out = await indexSource({ parentId: "d", sourceId: "s", pages, deps: d.deps });
+        check(out.ok && out.chunkCount === plan.length, "a source indexes completely");
+        check(d.stats().maxInflight === 2, "embedding runs two requests at a time");
+        check([...d.store.values()].flatMap(g => g.items).every((it, i) => it.p === plan[i].p && it.s === plan[i].s && it.e === plan[i].e), "saved vectors match the chunk plan, in order");
+        d = makeDeps(6);
+        out = await indexSource({ parentId: "d", sourceId: "s", pages, deps: d.deps });
+        check(!out.ok && d.store.size >= 1, "a failure partway keeps the groups already saved");
+        const resumed = makeDeps(); d.store.forEach((v, k) => resumed.store.set(k, v));
+        out = await indexSource({ parentId: "d", sourceId: "s", pages, deps: resumed.deps });
+        check(out.ok && resumed.stats().calls < Math.ceil(plan.length / 100) * 4, "resuming embeds only what is missing");
+
+        // ---- Search pipeline (fake AI) ----
+        const srcPages = [{ index: 0, label: "12", text: "Cats are small. Dogs are loyal companions who guard the house. Birds can fly." }, { index: 1, label: "13", text: "Fish live in water. Horses run fast across open fields. Cows give milk." }];
+        const meta = { id: "s1", name: "Animals.pdf", paged: true, hasPageLabels: true };
+        const queryVec = fakeVec("DOG QUERY");
+        const entries = chunkSource(srcPages).map(c => {
+            const text = srcPages[c.p].text.slice(c.s, c.e);
+            const vec = V.base64ToInt8(text.includes("loyal") ? queryVec : fakeVec(text));
+            return { p: c.p, s: c.s, e: c.e, vec, norm: Math.sqrt(Array.from(vec).reduce((x, y) => x + y * y, 0)) };
+        });
+        const base = { sources: [meta], loadVectors: async () => entries, loadPages: async () => srcPages, embedQuery: async () => ({ ok: true, vector: queryVec }) };
+        let found = await findQuote({ ...base, description: "dogs", pickQuote: async ({ candidates }) => ({ ok: true, found: true, index: candidates.findIndex(c => c.includes("loyal")), quote: "Dogs are loyal companions who guard the house." }) });
+        check(found.ok && found.quote === "Dogs are loyal companions who guard the house." && found.pageInfo.text === "Page 12", "a verified quote comes back with its printed page");
+        found = await findQuote({ ...base, description: "dogs", pickQuote: async () => ({ ok: true, found: true, index: 0, quote: "Dogs are loyal companions who guard the barn." }) });
+        check(!found.ok && found.reason === "unverified", "an altered quote from the AI is never returned");
+        const tries = [];
+        found = await findQuote({ ...base, description: "dogs", pickQuote: async ({ retry }) => { tries.push(retry); return retry ? { ok: true, found: true, index: 0, quote: "Dogs are loyal companions who guard the house." } : { ok: true, found: true, index: 0, quote: "Dogs are faithful friends who guard the house." }; } });
+        check(found.ok && tries.join() === "false,true", "one retry after a quote fails verification");
+        found = await findQuote({ ...base, minScore: 1.1, description: "x", pickQuote: async () => { throw new Error("should not be asked"); } });
+        check(!found.ok && found.reason === "none", "with nothing similar enough, the AI is not even asked");
+        found = await findQuote({ ...base, sources: [{ id: "s2", name: "essay.docx", paged: false }], description: "dogs", pickQuote: async ({ candidates }) => ({ ok: true, found: true, index: candidates.findIndex(c => c.includes("loyal")), quote: "Dogs are loyal companions" }) });
+        check(found.ok && found.pageInfo.numbered === false, "a Word file's quote does not claim a page number");
+        check(NOT_FOUND_MESSAGE === "Sorry, couldn\u2019t find a quote matching that description.", "the not-found message is the specified one");
+
+        document.getElementById("summary").textContent = failures ? `${failures} check(s) failed.` : "All checks passed.";
+        document.getElementById("summary").className = `summary ${failures ? "fail" : "pass"}`;
+    </script>
+</body>
+
+</html>
