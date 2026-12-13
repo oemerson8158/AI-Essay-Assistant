@@ -462,6 +462,37 @@ async function pickQuote({ description, candidates, retry = false, setStatus = (
   return { ok: true, found: true, index: data.index, quote: data.quote };
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: lookupCitationRequest
+//  Inputs: { url (a link or a DOI), setStatus, isStale, shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, data }          the worker's answer, not yet checked (use
+//                                normalizeLookup in citationLookup.js)
+//    { ok: false, message }      fit to show the student
+//    { ok: false, cancelled: true }
+//  Summary: Asks /cite/lookup for a source's citation facts. It goes through
+//    the shared AI queue because the worker may use the AI to fill gaps.
+///////////////////////////////////////////////////////////////////////////
+async function lookupCitationRequest({ url, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await requestWithRetry({
+    path: "/cite/lookup",
+    body: { url },
+    label: "Looking up the source...",
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't look that source up right now. Try again in a moment, or fill in the details by hand."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.message };
+  if (!result.data || typeof result.data !== "object") {
+    console.error("CITE: invalid worker result format");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+  return { ok: true, data: result.data };
+}
+
 export {
   workerFetch,
   ensureAiNotice,
@@ -471,5 +502,6 @@ export {
   suggestTransition,
   embedTexts,
   pickQuote,
+  lookupCitationRequest,
   WORKER_BASE_URL
 };

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Citation evaluation</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 1100px; margin: 0 auto; }
+        h1 { font-size: 1.3em; margin: 0 0 6px; }
+        .panel { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+        textarea { width: 100%; min-height: 200px; padding: 10px; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+        .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+        .case { border-top: 2px solid var(--color-border); padding: 12px 0; }
+        .case h3 { font-size: 0.95em; margin: 0 0 4px; overflow-wrap: anywhere; }
+        .meta { font-size: 0.82em; color: var(--color-text-muted); margin: 2px 0 6px; }
+        .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; font-size: 0.78em; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface-alt); }
+        .chip.warn { background: #fdecea; border-color: #e5a6a0; }
+        .chip.ai { background: #fff6d6; border-color: #e6cf7a; }
+        .cite { font-family: "Times New Roman", serif; font-size: 0.95em; margin: 2px 0 6px 12px; padding-left: 2.2em; text-indent: -1.5em; }
+        .label { font-size: 0.72em; font-weight: bold; text-transform: uppercase; color: var(--color-text-muted); margin-top: 6px; }
+        details { font-size: 0.8em; margin: 6px 0; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.95em; }
+        .blocked { color: #8a5a00; font-weight: bold; }
+        .good { color: #2f6b23; font-weight: bold; }
+        .bad { color: var(--color-danger-text); font-weight: bold; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Citation evaluation (Build Plan 8.6)</h1>
+        <p class="tool-hint">Developer page. It runs the REAL look-up (the deployed worker, Crossref, and the AI gap-filler) on links you give it and shows what the citation generator would produce in every style. <strong>Sign in to the app first</strong>, in another tab at the same address (for example <code>http://localhost:5500</code>); this page uses that sign-in. Use about 15 links of different kinds: news articles, magazines, blogs, government and organization pages, journal articles with DOIs, a link that blocks bots, a paywalled article, a PDF link, and a link with no author. Open each source beside its result and rate it. Each look-up may use one Groq call, so mind the daily cap.</p>
+
+        <div class="panel">
+            <p id="auth" class="tool-hint">Checking sign-in...</p>
+            <label for="links">Links or DOIs, one per line</label>
+            <textarea id="links" spellcheck="false">https://www.example.com/</textarea>
+            <div class="row">
+                <button id="run" type="button" class="btn-primary" disabled>Look them up</button>
+                <button id="stop" type="button" class="btn-secondary" hidden>Stop</button>
+                <span id="status" class="tool-hint"></span>
+            </div>
+        </div>
+
+        <div class="panel" id="score-wrap" hidden>
+            <strong>Your ratings:</strong> <span id="score"></span>
+        </div>
+        <div id="cases"></div>
+    </main>
+
+    <script type="module">
+        import { onAuthChange } from "../modules/firebase.js";
+        import { createCitationSession, chipsFor } from "../modules/citationLookup.js";
+        import { STYLES, formatReference, formatInText } from "../modules/citationFormatters.js";
+
+        const $ = id => document.getElementById(id);
+        const session = createCitationSession();
+        let signedIn = false;
+        let stopFlag = false;
+
+        onAuthChange(user => {
+            signedIn = !!user;
+            $("auth").textContent = user ? `Signed in as ${user.email || "a user"}.` : "Not signed in. Sign in to the app in another tab, then reload this page.";
+            $("run").disabled = !signedIn;
+        });
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function addCitation(parent, label, out) {
+            parent.appendChild(el("div", "label", label));
+            const p = el("p", "cite");
+            out.parts.forEach(part => p.appendChild(part.italic ? el("i", "", part.text) : document.createTextNode(part.text)));
+            parent.appendChild(p);
+        }
+
+        function updateScore() {
+            const picks = [...document.querySelectorAll("select.rate")].map(s => s.value).filter(Boolean);
+            if (!picks.length) { $("score-wrap").hidden = true; return; }
+            const good = picks.filter(v => v === "good").length;
+            const minor = picks.filter(v => v === "minor").length;
+            const wrong = picks.filter(v => v === "wrong").length;
+            $("score-wrap").hidden = false;
+            $("score").textContent = `${good} good, ${minor} needed minor edits, ${wrong} wrong (of ${picks.length} rated). A wrong author or date that was NOT flagged is the failure to look for; a flagged one is the system working.`;
+        }
+
+        $("stop").addEventListener("click", () => { stopFlag = true; });
+
+        $("run").addEventListener("click", async () => {
+            const links = $("links").value.split("\n").map(l => l.trim()).filter(Boolean);
+            if (!links.length) return;
+            stopFlag = false;
+            $("run").hidden = true; $("stop").hidden = false;
+            $("cases").textContent = "";
+
+            for (let i = 0; i < links.length && !stopFlag; i++) {
+                $("status").textContent = `Looking up ${i + 1} of ${links.length}...`;
+                const box = el("div", "case");
+                box.appendChild(el("h3", "", `${i + 1}. ${links[i]}`));
+                $("cases").appendChild(box);
+
+                const outcome = await session.lookup(links[i], { shouldStop: () => stopFlag });
+                if (outcome.cancelled) break;
+                if (!outcome.ok) { box.appendChild(el("p", "bad", `Error: ${outcome.message}`)); continue; }
+
+                const entry = outcome.entry;
+                if (entry.blocked) {
+                    box.appendChild(el("p", "blocked", `Blocked (${entry.message}). The student would get an empty form.`));
+                } else {
+                    const meta = el("p", "meta", `Type: ${entry.meta.sourceType} | Status: ${Object.entries(entry.status).map(([k, v]) => `${k}=${v}`).join(", ")}`);
+                    box.appendChild(meta);
+                    const chips = chipsFor(entry, "mla");
+                    const chipRow = el("div", "");
+                    chips.forEach(c => chipRow.appendChild(el("span", `chip ${c.kind}`, c.text)));
+                    box.appendChild(chipRow);
+                }
+
+                STYLES.forEach(style => {
+                    addCitation(box, `${style.name}: reference list`, formatReference(entry.meta, style.id));
+                    addCitation(box, `${style.name}: in-text`, formatInText(entry.meta, style.id, { page: "5" }));
+                });
+
+                const details = el("details");
+                details.appendChild(el("summary", "", "Raw details"));
+                details.appendChild(el("pre", "", JSON.stringify({ meta: entry.meta, status: entry.status, notes: entry.notes }, null, 1)));
+                box.appendChild(details);
+
+                const rate = el("select", "tpl-input rate");
+                [["", "Rate this result..."], ["good", "Good: usable as is"], ["minor", "Needed minor edits"], ["wrong", "Wrong"]].forEach(([value, label]) => {
+                    const o = el("option", "", label); o.value = value; rate.appendChild(o);
+                });
+                rate.addEventListener("change", updateScore);
+                box.appendChild(rate);
+            }
+
+            $("status").textContent = stopFlag ? "Stopped." : "Done.";
+            $("run").hidden = false; $("stop").hidden = true;
+        });
+    </script>
+</body>
+
+</html>

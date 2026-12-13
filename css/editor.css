@@ -1444,3 +1444,251 @@ html.ed-active body {
   display: flex;
   gap: 8px;
 }
+
+/***************************************************************************
+ * PHASE 8: CITATIONS (citation generator and in-text citation cards)
+ ***************************************************************************/
+
+.cg-card,
+.qf-card-wrap {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-lg);
+}
+
+.cg-heading {
+  margin: 0 0 6px;
+}
+
+.cg-link,
+.cg-style,
+.pc-page {
+  width: 100%;
+}
+
+.cg-buttons {
+  margin-top: 12px;
+}
+
+.cg-buttons .btn-primary,
+.cg-buttons .btn-secondary {
+  width: 100%;
+  min-height: 44px;
+}
+
+.cg-buttons [hidden] {
+  display: none;
+}
+
+.cg-linkbutton {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 8px 0;
+  min-height: 36px;
+  font-family: inherit;
+  font-size: 0.85em;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cg-status {
+  margin: 6px 0 0;
+}
+
+.cg-problem {
+  margin: 8px 0 0;
+}
+
+.cg-problem[hidden],
+.cg-result[hidden],
+.cg-chips[hidden],
+.cg-notes[hidden],
+.cg-message[hidden],
+.cg-details[hidden] {
+  display: none;
+}
+
+.cg-result {
+  margin-top: 12px;
+}
+
+.cg-message {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  font-size: 0.88em;
+  background: #fff6d6;
+  border: 1px solid #e6cf7a;
+  border-radius: var(--radius-md);
+}
+
+.cg-card-label {
+  margin: 0 0 4px;
+  font-size: 0.78em;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.cg-citation {
+  margin: 0 0 8px;
+  padding: 10px;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 1.02em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cg-hanging {
+  padding-left: 2.2em;
+  text-indent: -1.5em;
+}
+
+.cg-chips,
+.cg-notes {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.cg-chip {
+  margin: 0 0 4px;
+  padding: 5px 10px;
+  font-size: 0.82em;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+}
+
+.cg-chip-warn {
+  color: var(--color-danger-text);
+  background: #fdecea;
+  border-color: #e5a6a0;
+}
+
+.cg-chip-ai {
+  color: #6b4e00;
+  background: #fff6d6;
+  border-color: #e6cf7a;
+}
+
+.cg-chip-info {
+  color: var(--color-text);
+  background: var(--color-surface-alt);
+}
+
+.cg-notes li {
+  margin: 0 0 4px;
+  font-size: 0.8em;
+  color: var(--color-text-muted);
+}
+
+.cg-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cg-actions .btn-secondary {
+  min-height: 44px;
+}
+
+.cg-details {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.pc-hint {
+  margin: 0 0 8px;
+  font-size: 0.8em;
+}
+
+/* ---- Edit details form (citationDetails.js) ---- */
+
+.cd-field {
+  margin-bottom: 10px;
+}
+
+.cd-label {
+  display: block;
+  margin: 0 0 2px;
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.cd-hint {
+  margin: 2px 0 0;
+  font-size: 0.78em;
+  color: var(--color-text-muted);
+}
+
+.cd-form .tpl-input {
+  width: 100%;
+}
+
+.cd-authors {
+  margin-bottom: 10px;
+}
+
+.cd-author {
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+}
+
+.cd-author-names {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cd-author-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.cd-check {
+  font-size: 0.85em;
+}
+
+.cd-small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.85em;
+}
+
+.cd-date {
+  display: flex;
+  gap: 6px;
+}
+
+.cd-year {
+  flex: 0 0 5em;
+}
+
+.cd-month {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cd-day {
+  flex: 0 0 4em;
+}
+
+.cd-row3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}

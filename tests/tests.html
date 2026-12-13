@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Citation formatter tests</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 900px; margin: 0 auto; }
+        .summary { font-weight: bold; }
+        .pass { color: #2f6b23; }
+        .fail { color: var(--color-danger-text); font-weight: bold; }
+        ul { font-size: 0.9em; line-height: 1.5; }
+        pre { white-space: pre-wrap; margin: 2px 0 8px 18px; font-size: 0.9em; }
+        h2 { font-size: 1.05em; margin-top: 22px; }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Citation formatter tests</h1>
+        <p class="tool-hint">Developer page for <code>citationFormatters.js</code> and the look-up checks in <code>citationLookup.js</code> (Phase 8). Each citation case gives metadata and the exact string the style guide produces. Expected strings come from Purdue OWL (MLA 9, APA 7, Chicago 18) and Cite Them Right (Harvard). Where this app deliberately differs from the OWL's printed example, it is noted in the case name. No sign-in, no network.</p>
+        <p id="summary" class="summary">Running...</p>
+        <div id="results"></div>
+    </main>
+
+    <script type="module">
+        import { formatReference, formatInText, styleNotes, shortTitle, initials, mlaRange, chicagoRange } from "../modules/citationFormatters.js";
+        import { normalizeLookup, normalizeMeta, cleanInputUrl, keyFor, chipsFor, blankEntry } from "../modules/citationLookup.js";
+
+        const cases = [
+ {
+  "name": "MLA web page, one author, no date, accessed (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili",
+   "containerTitle": "eHow",
+   "authors": [
+    {
+     "first": "Susan",
+     "last": "Lundman"
+    }
+   ],
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   },
+   "accessDate": {
+    "year": 2025,
+    "month": 7,
+    "day": 6
+   },
+   "url": "https://www.ehow.com/how_10727_make-vegetarian-chili.html"
+  },
+  "style": "mla",
+  "expected": "Lundman, Susan. “How to Make Vegetarian Chili.” eHow, www.ehow.com/how_10727_make-vegetarian-chili.html. Accessed 6 July 2025.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA web page, no author, full date, Sept. (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Athlete's Foot - Topic Overview",
+   "containerTitle": "WebMD",
+   "authors": [],
+   "date": {
+    "year": 2014,
+    "month": 9,
+    "day": 25
+   },
+   "url": "https://www.webmd.com/skin-problems-and-treatments/tc/athletes-foot-topic-overview"
+  },
+  "style": "mla",
+  "expected": "“Athlete's Foot - Topic Overview.” WebMD, 25 Sept. 2014, www.webmd.com/skin-problems-and-treatments/tc/athletes-foot-topic-overview.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA web magazine article (OWL)",
+  "meta": {
+   "sourceType": "news",
+   "title": "10 Tips on Writing the Living Web",
+   "containerTitle": "A List Apart: For People Who Make Websites",
+   "authors": [
+    {
+     "first": "Mark",
+     "last": "Bernstein"
+    }
+   ],
+   "date": {
+    "year": 2002,
+    "month": 8,
+    "day": 16
+   },
+   "url": "https://alistapart.com/article/writeliving/"
+  },
+  "style": "mla",
+  "expected": "Bernstein, Mark. “10 Tips on Writing the Living Web.” A List Apart: For People Who Make Websites, 16 Aug. 2002, alistapart.com/article/writeliving/.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA journal with URL, page range (OWL)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Investigating Disease Outbreaks Under a Protocol to the Biological and Toxin Weapons Convention",
+   "containerTitle": "Emerging Infectious Diseases",
+   "authors": [
+    {
+     "first": "Mark",
+     "last": "Wheelis"
+    }
+   ],
+   "date": {
+    "year": 2000,
+    "month": "",
+    "day": ""
+   },
+   "volume": "6",
+   "issue": "6",
+   "pages": "595-600",
+   "url": "https://wwwnc.cdc.gov/eid/article/6/6/00-0607_article"
+  },
+  "style": "mla",
+  "expected": "Wheelis, Mark. “Investigating Disease Outbreaks Under a Protocol to the Biological and Toxin Weapons Convention.” Emerging Infectious Diseases, vol. 6, no. 6, 2000, pp. 595-600, wwwnc.cdc.gov/eid/article/6/6/00-0607_article.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA journal, two authors, DOI (OWL, one container)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Toxicity of Nitrite to Three Species of Freshwater Invertebrates",
+   "containerTitle": "Environmental Toxicology",
+   "authors": [
+    {
+     "first": "Alvaro",
+     "last": "Alonso"
+    },
+    {
+     "first": "Julio A.",
+     "last": "Camargo"
+    }
+   ],
+   "date": {
+    "year": 2006,
+    "month": 2,
+    "day": 3
+   },
+   "volume": "21",
+   "issue": "1",
+   "pages": "90-94",
+   "doi": "10.1002/tox.20155"
+  },
+  "style": "mla",
+  "expected": "Alonso, Alvaro, and Julio A. Camargo. “Toxicity of Nitrite to Three Species of Freshwater Invertebrates.” Environmental Toxicology, vol. 21, no. 1, 2006, pp. 90-94, https://doi.org/10.1002/tox.20155.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA page range drops repeated digits (OWL: pp. 173-96)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Love and Courtship",
+   "containerTitle": "Historical Journal",
+   "authors": [
+    {
+     "first": "Claire",
+     "last": "Langhamer"
+    }
+   ],
+   "date": {
+    "year": 2007,
+    "month": "",
+    "day": ""
+   },
+   "volume": "50",
+   "issue": "1",
+   "pages": "173-196",
+   "doi": "10.1017/S0018246X06005966"
+  },
+  "style": "mla",
+  "expected": "Langhamer, Claire. “Love and Courtship.” Historical Journal, vol. 50, no. 1, 2007, pp. 173-96, https://doi.org/10.1017/S0018246X06005966.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA three or more authors: et al.",
+  "meta": {
+   "sourceType": "web",
+   "title": "A Study",
+   "containerTitle": "Site",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Lee"
+    },
+    {
+     "first": "Bo",
+     "last": "Kim"
+    },
+    {
+     "first": "Cy",
+     "last": "Ray"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": 1,
+    "day": 2
+   },
+   "url": "https://example.com/a"
+  },
+  "style": "mla",
+  "expected": "Lee, Ann, et al. “A Study.” Site, 2 Jan. 2020, example.com/a.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA publisher differs from site name",
+  "meta": {
+   "sourceType": "web",
+   "title": "Page",
+   "containerTitle": "BBC News",
+   "publisher": "British Broadcasting Corporation",
+   "authors": [],
+   "date": {
+    "year": 2021,
+    "month": 3,
+    "day": 5
+   },
+   "url": "https://bbc.com/p"
+  },
+  "style": "mla",
+  "expected": "“Page.” BBC News, British Broadcasting Corporation, 5 Mar. 2021, bbc.com/p.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA title ending in a question mark",
+  "meta": {
+   "sourceType": "web",
+   "title": "Is It Over?",
+   "containerTitle": "Site",
+   "authors": [],
+   "date": {
+    "year": 2021,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://example.com/q"
+  },
+  "style": "mla",
+  "expected": "“Is It Over?” Site, 2021, example.com/q.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA group author",
+  "meta": {
+   "sourceType": "web",
+   "title": "Report",
+   "containerTitle": "WHO",
+   "authors": [
+    {
+     "org": "World Health Organization"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": 5,
+    "day": 1
+   },
+   "url": "https://who.int/r"
+  },
+  "style": "mla",
+  "expected": "World Health Organization. “Report.” WHO, 1 May 2020, who.int/r.",
+  "kind": "ref"
+ },
+ {
+  "name": "MLA in-text: one author, page",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "mla",
+  "expected": "(Smith 45)",
+  "kind": "in",
+  "opts": {
+   "page": "45"
+  }
+ },
+ {
+  "name": "MLA in-text: one author, no page",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "mla",
+  "expected": "(Smith)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "MLA in-text: two authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    },
+    {
+     "first": "Bo",
+     "last": "Jones"
+    }
+   ]
+  },
+  "style": "mla",
+  "expected": "(Smith and Jones 45)",
+  "kind": "in",
+  "opts": {
+   "page": "45"
+  }
+ },
+ {
+  "name": "MLA in-text: three authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    },
+    {
+     "first": "Bo",
+     "last": "Jones"
+    },
+    {
+     "first": "Cy",
+     "last": "Lee"
+    }
+   ]
+  },
+  "style": "mla",
+  "expected": "(Smith et al. 45)",
+  "kind": "in",
+  "opts": {
+   "page": "45"
+  }
+ },
+ {
+  "name": "MLA in-text: no author uses short title",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": []
+  },
+  "style": "mla",
+  "expected": "(“How to Make Vegetarian” 45)",
+  "kind": "in",
+  "opts": {
+   "page": "45"
+  }
+ },
+ {
+  "name": "MLA in-text: page range",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "mla",
+  "expected": "(Smith 225-50)",
+  "kind": "in",
+  "opts": {
+   "page": "225-250"
+  }
+ },
+ {
+  "name": "APA web page, one author (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Laziness does not exist",
+   "containerTitle": "Medium",
+   "authors": [
+    {
+     "first": "David",
+     "last": "Price"
+    }
+   ],
+   "date": {
+    "year": 2018,
+    "month": 3,
+    "day": 23
+   },
+   "url": "https://humanparts.medium.com/laziness-does-not-exist-3af27e312d01"
+  },
+  "style": "apa",
+  "expected": "Price, D. (2018, March 23). Laziness does not exist. Medium. https://humanparts.medium.com/laziness-does-not-exist-3af27e312d01",
+  "kind": "ref"
+ },
+ {
+  "name": "APA group author, site name omitted (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Justice served: Case closed for over 40 dogfighting victims",
+   "containerTitle": "American Society for the Prevention of Cruelty to Animals",
+   "authors": [
+    {
+     "org": "American Society for the Prevention of Cruelty to Animals"
+    }
+   ],
+   "date": {
+    "year": 2019,
+    "month": 11,
+    "day": 21
+   },
+   "url": "https://www.aspca.org/news/justice-served-case-closed-over-40-dogfighting-victims"
+  },
+  "style": "apa",
+  "expected": "American Society for the Prevention of Cruelty to Animals. (2019, November 21). Justice served: Case closed for over 40 dogfighting victims. https://www.aspca.org/news/justice-served-case-closed-over-40-dogfighting-victims",
+  "kind": "ref"
+ },
+ {
+  "name": "APA no author: title moves first (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Reference list: Electronic sources",
+   "containerTitle": "Purdue OWL",
+   "authors": [],
+   "date": {
+    "year": 2026,
+    "month": 4,
+    "day": 23
+   },
+   "url": "https://owl.purdue.edu/x.html"
+  },
+  "style": "apa",
+  "expected": "Reference list: Electronic sources. (2026, April 23). Purdue OWL. https://owl.purdue.edu/x.html",
+  "kind": "ref"
+ },
+ {
+  "name": "APA no date: n.d. (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Mental health conditions",
+   "containerTitle": "National Alliance on Mental Illness",
+   "authors": [
+    {
+     "org": "National Alliance on Mental Illness"
+    }
+   ],
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   },
+   "url": "https://www.nami.org/Learn-More/Mental-Health-Conditions"
+  },
+  "style": "apa",
+  "expected": "National Alliance on Mental Illness. (n.d.). Mental health conditions. https://www.nami.org/Learn-More/Mental-Health-Conditions",
+  "kind": "ref"
+ },
+ {
+  "name": "APA news article: newspaper in italics (OWL)",
+  "meta": {
+   "sourceType": "news",
+   "title": "Best music of 2019: Lana Del Rey sings lullabies about the end of America",
+   "containerTitle": "Washington Post",
+   "authors": [
+    {
+     "first": "Chris",
+     "last": "Richards"
+    }
+   ],
+   "date": {
+    "year": 2019,
+    "month": 12,
+    "day": 9
+   },
+   "url": "https://www.washingtonpost.com/a"
+  },
+  "style": "apa",
+  "expected": "Richards, C. (2019, December 9). Best music of 2019: Lana Del Rey sings lullabies about the end of America. Washington Post. https://www.washingtonpost.com/a",
+  "kind": "ref"
+ },
+ {
+  "name": "APA journal, three authors, DOI, en dash pages (OWL)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Development and validation of the active empathetic listening scale",
+   "containerTitle": "Psychology & Marketing",
+   "authors": [
+    {
+     "first": "Todd",
+     "last": "Drollinger"
+    },
+    {
+     "first": "Lucette B.",
+     "last": "Comer"
+    },
+    {
+     "first": "Patricia T.",
+     "last": "Warrington"
+    }
+   ],
+   "date": {
+    "year": 2006,
+    "month": "",
+    "day": ""
+   },
+   "volume": "23",
+   "issue": "2",
+   "pages": "161-180",
+   "doi": "10.1002/mar.20105"
+  },
+  "style": "apa",
+  "expected": "Drollinger, T., Comer, L. B., & Warrington, P. T. (2006). Development and validation of the active empathetic listening scale. Psychology & Marketing, 23(2), 161–180. https://doi.org/10.1002/mar.20105",
+  "kind": "ref"
+ },
+ {
+  "name": "APA two authors: comma before ampersand",
+  "meta": {
+   "sourceType": "journal",
+   "title": "T",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    },
+    {
+     "first": "Jean-Paul",
+     "last": "Jones"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "volume": "1",
+   "issue": "2",
+   "pages": "3-4"
+  },
+  "style": "apa",
+  "expected": "Smith, A., & Jones, J.-P. (2020). T. J, 1(2), 3–4.",
+  "kind": "ref"
+ },
+ {
+  "name": "APA 21 or more authors: first 19, ellipsis, last",
+  "meta": {
+   "sourceType": "journal",
+   "title": "T",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "AB",
+     "last": "Name1"
+    },
+    {
+     "first": "AC",
+     "last": "Name2"
+    },
+    {
+     "first": "AD",
+     "last": "Name3"
+    },
+    {
+     "first": "AE",
+     "last": "Name4"
+    },
+    {
+     "first": "AF",
+     "last": "Name5"
+    },
+    {
+     "first": "AG",
+     "last": "Name6"
+    },
+    {
+     "first": "AH",
+     "last": "Name7"
+    },
+    {
+     "first": "AI",
+     "last": "Name8"
+    },
+    {
+     "first": "AJ",
+     "last": "Name9"
+    },
+    {
+     "first": "AK",
+     "last": "Name10"
+    },
+    {
+     "first": "AL",
+     "last": "Name11"
+    },
+    {
+     "first": "AM",
+     "last": "Name12"
+    },
+    {
+     "first": "AN",
+     "last": "Name13"
+    },
+    {
+     "first": "AO",
+     "last": "Name14"
+    },
+    {
+     "first": "AP",
+     "last": "Name15"
+    },
+    {
+     "first": "AQ",
+     "last": "Name16"
+    },
+    {
+     "first": "AR",
+     "last": "Name17"
+    },
+    {
+     "first": "AS",
+     "last": "Name18"
+    },
+    {
+     "first": "AT",
+     "last": "Name19"
+    },
+    {
+     "first": "AU",
+     "last": "Name20"
+    },
+    {
+     "first": "AB",
+     "last": "Name21"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "volume": "1",
+   "issue": "1",
+   "pages": "1-2"
+  },
+  "style": "apa",
+  "expected": "Name1, A., Name2, A., Name3, A., Name4, A., Name5, A., Name6, A., Name7, A., Name8, A., Name9, A., Name10, A., Name11, A., Name12, A., Name13, A., Name14, A., Name15, A., Name16, A., Name17, A., Name18, A., Name19, A., . . . Name21, A. (2020). T. J, 1(1), 1–2.",
+  "kind": "ref"
+ },
+ {
+  "name": "APA in-text: one author",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2018,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "David",
+     "last": "Price"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Price, 2018)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "APA in-text: two authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 1994,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "A",
+     "last": "Wegener"
+    },
+    {
+     "first": "B",
+     "last": "Petty"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Wegener & Petty, 1994)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "APA in-text: three or more authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 1993,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "A",
+     "last": "Kernis"
+    },
+    {
+     "first": "B",
+     "last": "Cornell"
+    },
+    {
+     "first": "C",
+     "last": "Sun"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Kernis et al., 1993)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "APA in-text: page",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Smith, 2020, p. 5)",
+  "kind": "in",
+  "opts": {
+   "page": "5"
+  }
+ },
+ {
+  "name": "APA in-text: page range",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Smith, 2020, pp. 5–7)",
+  "kind": "in",
+  "opts": {
+   "page": "5-7"
+  }
+ },
+ {
+  "name": "APA in-text: no date",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "apa",
+  "expected": "(Smith, n.d.)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "APA in-text: no author, web page title",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": []
+  },
+  "style": "apa",
+  "expected": "(How to Make Vegetarian, 2020)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "APA in-text: no author, article title in quotes",
+  "meta": {
+   "sourceType": "news",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": []
+  },
+  "style": "apa",
+  "expected": "(“How to Make Vegetarian,” 2020)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Chicago journal, four authors, DOI (OWL)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Parental Violence and Adolescent Mental Health",
+   "containerTitle": "European Child & Adolescent Psychiatry",
+   "authors": [
+    {
+     "first": "Kirsi",
+     "last": "Peltonen"
+    },
+    {
+     "first": "Noora",
+     "last": "Ellonen"
+    },
+    {
+     "first": "Helmer B.",
+     "last": "Larsen"
+    },
+    {
+     "first": "Karin",
+     "last": "Helweg-Larsen"
+    }
+   ],
+   "date": {
+    "year": 2010,
+    "month": "",
+    "day": ""
+   },
+   "volume": "19",
+   "issue": "11",
+   "pages": "813-822",
+   "doi": "10.1007/s00787-010-0130-8"
+  },
+  "style": "chicago",
+  "expected": "Peltonen, Kirsi, Noora Ellonen, Helmer B. Larsen, and Karin Helweg-Larsen. “Parental Violence and Adolescent Mental Health.” European Child & Adolescent Psychiatry 19, no. 11 (2010): 813–22. https://doi.org/10.1007/s00787-010-0130-8.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago web page, no date: accessed (OWL)",
+  "meta": {
+   "sourceType": "web",
+   "title": "Band",
+   "containerTitle": "Casa de Calexico",
+   "authors": [],
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   },
+   "accessDate": {
+    "year": 2017,
+    "month": 10,
+    "day": 27
+   },
+   "url": "http://www.casadecalexico.com/band"
+  },
+  "style": "chicago",
+  "expected": "“Band.” Casa de Calexico. Accessed October 27, 2017. http://www.casadecalexico.com/band.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago web page, author and date",
+  "meta": {
+   "sourceType": "web",
+   "title": "About the Philosophical Gourmet Report",
+   "containerTitle": "Philosophical Gourmet",
+   "authors": [
+    {
+     "first": "Richard Kimberly",
+     "last": "Heck"
+    }
+   ],
+   "date": {
+    "year": 2016,
+    "month": 8,
+    "day": 5
+   },
+   "url": "http://rgheck.frege.org/philosophy/aboutpgr.php"
+  },
+  "style": "chicago",
+  "expected": "Heck, Richard Kimberly. “About the Philosophical Gourmet Report.” Philosophical Gourmet. August 5, 2016. http://rgheck.frege.org/philosophy/aboutpgr.php.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago news article",
+  "meta": {
+   "sourceType": "news",
+   "title": "Apple’s iPhone Is Sleek, Smart and Simple",
+   "containerTitle": "Washington Post",
+   "authors": [
+    {
+     "first": "Rob",
+     "last": "Pegoraro"
+    }
+   ],
+   "date": {
+    "year": 2007,
+    "month": 7,
+    "day": 5
+   },
+   "url": "https://www.washingtonpost.com/a"
+  },
+  "style": "chicago",
+  "expected": "Pegoraro, Rob. “Apple’s iPhone Is Sleek, Smart and Simple.” Washington Post, July 5, 2007. https://www.washingtonpost.com/a.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago two authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "T",
+   "containerTitle": "S",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    },
+    {
+     "first": "Bo",
+     "last": "Jones"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": 1,
+    "day": 2
+   },
+   "url": "https://e.com"
+  },
+  "style": "chicago",
+  "expected": "Smith, Ann, and Bo Jones. “T.” S. January 2, 2020. https://e.com.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago seven or more authors: first three, et al.",
+  "meta": {
+   "sourceType": "web",
+   "title": "T",
+   "containerTitle": "S",
+   "authors": [
+    {
+     "first": "F0",
+     "last": "L0"
+    },
+    {
+     "first": "F1",
+     "last": "L1"
+    },
+    {
+     "first": "F2",
+     "last": "L2"
+    },
+    {
+     "first": "F3",
+     "last": "L3"
+    },
+    {
+     "first": "F4",
+     "last": "L4"
+    },
+    {
+     "first": "F5",
+     "last": "L5"
+    },
+    {
+     "first": "F6",
+     "last": "L6"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://e.com"
+  },
+  "style": "chicago",
+  "expected": "L0, F0, F1 L1, F2 L2, et al. “T.” S. 2020. https://e.com.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago page ranges follow CMOS (321–28, 1496–1504, 107–8)",
+  "meta": {
+   "sourceType": "journal",
+   "title": "T",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "A",
+     "last": "B"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "volume": "1",
+   "issue": "1",
+   "pages": "321-328"
+  },
+  "style": "chicago",
+  "expected": "B, A. “T.” J 1, no. 1 (2020): 321–28.",
+  "kind": "ref"
+ },
+ {
+  "name": "Chicago short note: one author, page",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Parental Violence and Adolescent Mental Health",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "Kirsi",
+     "last": "Peltonen"
+    }
+   ],
+   "date": {
+    "year": 2010,
+    "month": "",
+    "day": ""
+   }
+  },
+  "style": "chicago",
+  "expected": "Peltonen, “Parental Violence and Adolescent,” 815.",
+  "kind": "in",
+  "opts": {
+   "page": "815"
+  }
+ },
+ {
+  "name": "Chicago short note: three or more authors: et al.",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Parental Violence",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "K",
+     "last": "Peltonen"
+    },
+    {
+     "first": "N",
+     "last": "Ellonen"
+    },
+    {
+     "first": "H",
+     "last": "Larsen"
+    }
+   ],
+   "date": {
+    "year": 2010,
+    "month": "",
+    "day": ""
+   }
+  },
+  "style": "chicago",
+  "expected": "Peltonen et al., “Parental Violence,” 815.",
+  "kind": "in",
+  "opts": {
+   "page": "815"
+  }
+ },
+ {
+  "name": "Chicago short note: no author, no page",
+  "meta": {
+   "sourceType": "web",
+   "title": "Band",
+   "containerTitle": "Casa",
+   "authors": [],
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   }
+  },
+  "style": "chicago",
+  "expected": "“Band.”",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Chicago short note: two authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "A Title Here",
+   "containerTitle": "Casa",
+   "authors": [
+    {
+     "first": "A",
+     "last": "Smith"
+    },
+    {
+     "first": "B",
+     "last": "Jones"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   }
+  },
+  "style": "chicago",
+  "expected": "Smith and Jones, “A Title Here.”",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Harvard web page",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to keep your eyes healthy and protect your vision?",
+   "containerTitle": "Newcastle",
+   "authors": [
+    {
+     "first": "Anna",
+     "last": "Magee"
+    }
+   ],
+   "date": {
+    "year": 2023,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.ac.uk/eyes",
+   "accessDate": {
+    "year": 2024,
+    "month": 3,
+    "day": 6
+   }
+  },
+  "style": "harvard",
+  "expected": "Magee, A. (2023) How to keep your eyes healthy and protect your vision? Available at: https://x.ac.uk/eyes (Accessed: 6 March 2024).",
+  "kind": "ref"
+ },
+ {
+  "name": "Harvard online newspaper article",
+  "meta": {
+   "sourceType": "news",
+   "title": "Heat wave hits the city",
+   "containerTitle": "The Guardian",
+   "authors": [
+    {
+     "first": "Alice",
+     "last": "Alexander"
+    }
+   ],
+   "date": {
+    "year": 2018,
+    "month": 9,
+    "day": 12
+   },
+   "url": "https://www.theguardian.com/a",
+   "accessDate": {
+    "year": 2021,
+    "month": 3,
+    "day": 6
+   }
+  },
+  "style": "harvard",
+  "expected": "Alexander, A. (2018) ‘Heat wave hits the city’, The Guardian, 12 September. Available at: https://www.theguardian.com/a (Accessed: 6 March 2021).",
+  "kind": "ref"
+ },
+ {
+  "name": "Harvard journal with DOI: no access date",
+  "meta": {
+   "sourceType": "journal",
+   "title": "Development and validation of the active empathetic listening scale",
+   "containerTitle": "Psychology & Marketing",
+   "authors": [
+    {
+     "first": "Todd",
+     "last": "Drollinger"
+    },
+    {
+     "first": "Lucette B.",
+     "last": "Comer"
+    },
+    {
+     "first": "Patricia T.",
+     "last": "Warrington"
+    }
+   ],
+   "date": {
+    "year": 2006,
+    "month": "",
+    "day": ""
+   },
+   "volume": "23",
+   "issue": "2",
+   "pages": "161-180",
+   "doi": "10.1002/mar.20105",
+   "accessDate": {
+    "year": 2024,
+    "month": 1,
+    "day": 1
+   }
+  },
+  "style": "harvard",
+  "expected": "Drollinger, T., Comer, L.B. and Warrington, P.T. (2006) ‘Development and validation of the active empathetic listening scale’, Psychology & Marketing, 23(2), pp. 161–180. Available at: https://doi.org/10.1002/mar.20105",
+  "kind": "ref"
+ },
+ {
+  "name": "Harvard four or more authors: et al.",
+  "meta": {
+   "sourceType": "journal",
+   "title": "T",
+   "containerTitle": "J",
+   "authors": [
+    {
+     "first": "A",
+     "last": "One"
+    },
+    {
+     "first": "B",
+     "last": "Two"
+    },
+    {
+     "first": "C",
+     "last": "Three"
+    },
+    {
+     "first": "D",
+     "last": "Four"
+    }
+   ],
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "volume": "1",
+   "issue": "2",
+   "pages": "3-4",
+   "doi": "10.1/x"
+  },
+  "style": "harvard",
+  "expected": "One, A. et al. (2020) ‘T’, J, 1(2), pp. 3–4. Available at: https://doi.org/10.1/x",
+  "kind": "ref"
+ },
+ {
+  "name": "Harvard no date: n.d.",
+  "meta": {
+   "sourceType": "web",
+   "title": "Page",
+   "containerTitle": "Site",
+   "authors": [],
+   "date": {
+    "year": "",
+    "month": "",
+    "day": ""
+   },
+   "url": "https://e.com",
+   "accessDate": {
+    "year": 2024,
+    "month": 5,
+    "day": 7
+   }
+  },
+  "style": "harvard",
+  "expected": "Site (n.d.) Page. Available at: https://e.com (Accessed: 7 May 2024).",
+  "kind": "ref"
+ },
+ {
+  "name": "Harvard in-text: one author",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    }
+   ]
+  },
+  "style": "harvard",
+  "expected": "(Smith, 2020)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Harvard in-text: two authors, page",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "Ann",
+     "last": "Smith"
+    },
+    {
+     "first": "Bo",
+     "last": "Jones"
+    }
+   ]
+  },
+  "style": "harvard",
+  "expected": "(Smith and Jones, 2020, p. 5)",
+  "kind": "in",
+  "opts": {
+   "page": "5"
+  }
+ },
+ {
+  "name": "Harvard in-text: three authors (CTR)",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "A",
+     "last": "Hammami"
+    },
+    {
+     "first": "B",
+     "last": "Rezk"
+    },
+    {
+     "first": "C",
+     "last": "Dubey"
+    }
+   ]
+  },
+  "style": "harvard",
+  "expected": "(Hammami, Rezk and Dubey, 2020)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Harvard in-text: four or more authors",
+  "meta": {
+   "sourceType": "web",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "eHow",
+   "date": {
+    "year": 2020,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": [
+    {
+     "first": "A",
+     "last": "One"
+    },
+    {
+     "first": "B",
+     "last": "Two"
+    },
+    {
+     "first": "C",
+     "last": "Three"
+    },
+    {
+     "first": "D",
+     "last": "Four"
+    }
+   ]
+  },
+  "style": "harvard",
+  "expected": "(One et al., 2020)",
+  "kind": "in",
+  "opts": {}
+ },
+ {
+  "name": "Harvard in-text: no author, newspaper name",
+  "meta": {
+   "sourceType": "news",
+   "title": "How to Make Vegetarian Chili at Home",
+   "containerTitle": "Evening Mail",
+   "date": {
+    "year": 2012,
+    "month": "",
+    "day": ""
+   },
+   "url": "https://x.com",
+   "authors": []
+  },
+  "style": "harvard",
+  "expected": "(Evening Mail, 2012)",
+  "kind": "in",
+  "opts": {}
+ }
+];
+
+        const results = document.getElementById("results");
+        let failures = 0;
+        let list = null;
+        const section = title => {
+            const h = document.createElement("h2");
+            h.textContent = title;
+            results.appendChild(h);
+            list = document.createElement("ul");
+            results.appendChild(list);
+        };
+        const check = (condition, name, detail) => {
+            if (!condition) failures++;
+            const li = document.createElement("li");
+            li.className = condition ? "pass" : "fail";
+            li.textContent = `${condition ? "PASS" : "FAIL"}: ${name}`;
+            if (!condition && detail) {
+                const pre = document.createElement("pre");
+                pre.textContent = detail;
+                li.appendChild(pre);
+            }
+            list.appendChild(li);
+        };
+
+        for (const [style, title] of [["mla", "MLA 9"], ["apa", "APA 7"], ["chicago", "Chicago (notes-bibliography)"], ["harvard", "Harvard (Cite Them Right)"]]) {
+            section(title);
+            for (const c of cases.filter(x => x.style === style)) {
+                const out = c.kind === "in" ? formatInText(c.meta, c.style, c.opts || {}) : formatReference(c.meta, c.style);
+                check(out.text === c.expected, c.name, `want: ${c.expected}\ngot:  ${out.text}`);
+            }
+        }
+
+        section("Italics, copy text, and safety");
+        const italic = formatReference({ sourceType: "news", title: "T", containerTitle: "The Times", authors: [{ first: "A", last: "B" }], date: { year: 2020 }, url: "https://e.com" }, "mla");
+        check(italic.parts.some(p => p.italic && p.text === "The Times"), "the container title is italic in MLA");
+        check(italic.html.includes("<i>The Times</i>"), "the rich-text copy has <i> tags");
+        const hostile = formatReference({ sourceType: "web", title: "<script>alert(1)<\/script> & more", containerTitle: "Site", authors: [], date: {}, url: "https://e.com" }, "mla");
+        check(!hostile.html.includes("<script") && hostile.html.includes("&lt;script&gt;") && hostile.html.includes("&amp;"), "a title with HTML in it is escaped in the rich-text copy");
+        check(formatReference({}, "mla").text.includes("Untitled"), "empty metadata still gives something (no crash)");
+        let threw = false;
+        try { formatReference({}, "nope"); } catch { threw = true; }
+        check(threw, "an unknown style is an error, not a silent default");
+        check(styleNotes({ title: "ALL CAPS TITLE HERE" }, "mla").some(n => /capital/i.test(n)), "an all-capitals title gets a capitalization reminder");
+        check(styleNotes({ title: "Fine Title" }, "apa").some(n => /sentence case/i.test(n)), "APA gets the sentence-case reminder");
+
+        section("Page ranges, initials, short titles");
+        check(chicagoRange("321-328") === "321\u201328", "Chicago 321-328 -> 321\u201328");
+        check(chicagoRange("1496-1504") === "1496\u20131504", "Chicago 1496-1504 keeps all digits when the hundreds change");
+        check(chicagoRange("107-108") === "107\u20138", "Chicago 107-108 -> 107\u20138");
+        check(chicagoRange("808-833") === "808\u201333", "Chicago 808-833 -> 808\u201333");
+        check(chicagoRange("96-117") === "96\u2013117", "Chicago under 100 keeps all digits");
+        check(chicagoRange("100-104") === "100\u2013104", "Chicago multiples of 100 keep all digits");
+        check(chicagoRange("1087-1089") === "1087\u201389", "Chicago 1087-1089 -> 1087\u201389");
+        check(mlaRange("225-250") === "225-50", "MLA 225-250 -> 225-50");
+        check(mlaRange("173-196") === "173-96", "MLA 173-196 -> 173-96 (OWL)");
+        check(mlaRange("595-600") === "595-600", "MLA 595-600 stays (OWL)");
+        check(mlaRange("1234-1250") === "1234-50", "MLA 1234-1250 -> 1234-50");
+        check(mlaRange("103-108") === "103-08", "MLA keeps at least two digits");
+        check(mlaRange("90-94") === "90-94", "MLA two-digit pages stay whole");
+        check(initials("Jane Q.") === "J. Q.", "initials: Jane Q. -> J. Q.");
+        check(initials("Jean-Paul") === "J.-P.", "initials keep the hyphen: J.-P.");
+        check(initials("J.K.") === "J. K.", "initials: J.K. -> J. K.");
+        check(shortTitle("A Very Long Title Indeed Here", 4) === "A Very Long Title", "short title keeps four words");
+        check(shortTitle("Main Title: A Subtitle", 4) === "Main Title", "short title drops the subtitle");
+
+        section("Checking what the look-up returns");
+        check(cleanInputUrl("").ok === false && cleanInputUrl("two words").ok === false && cleanInputUrl("ftp://x.com/a").ok === false, "obvious non-links are refused before a request");
+        check(cleanInputUrl("example.com/page").value === "https://example.com/page", "a bare address gets https://");
+        check(cleanInputUrl("10.1002/mar.20105").value === "10.1002/mar.20105" && cleanInputUrl("doi: 10.1002/mar.20105").value === "10.1002/mar.20105", "a DOI is kept as typed");
+        check(keyFor("https://Example.com/A/#top") === keyFor("https://example.com/a"), "the cache ignores case, a fragment, and a trailing slash");
+        const junk = normalizeLookup({
+            sourceType: "podcast",
+            meta: { title: 5, authors: [{ first: "A", last: "B" }, "x", null, { org: "WHO" }, { last: "L".repeat(500) }], date: { year: "20xx" }, url: "javascript:alert(1)", pages: "1".repeat(100) },
+            status: { title: "found", authors: "banana" },
+            notes: ["unsupported_type", 5]
+        }, "k");
+        check(junk.meta.sourceType === "web", "an unknown source type becomes web");
+        check(junk.meta.title === "" && junk.meta.url === "", "a non-string title and a javascript: link are dropped");
+        check(junk.meta.authors.length === 3 && junk.meta.authors[2].last.length === 80, "authors are checked and capped");
+        check(junk.meta.date.year === "" && junk.meta.pages.length === 30, "a bad year is dropped and long fields are capped");
+        check(junk.status.title === "found" && junk.status.authors === undefined, "an unknown status value is dropped");
+        check(junk.notes.length === 1, "non-string notes are dropped");
+        const blocked = normalizeLookup({ blocked: true, message: "blocked msg", meta: { url: "https://e.com/a" } }, "k");
+        check(blocked.blocked && blocked.message === "blocked msg" && blocked.meta.url === "https://e.com/a", "a blocked answer keeps its message and link");
+
+        section("Heads-up chips");
+        const e = blankEntry("k", "https://e.com");
+        const chips = chipsFor(e, "mla").map(c => c.text).join(" | ");
+        check(/No title found/.test(chips) && /No author found/.test(chips) && /access date is used/.test(chips), "an empty entry warns about title, author, and date (MLA)");
+        check(/n\.d\./.test(chipsFor(e, "apa").map(c => c.text).join(" ")), "APA says n.d. for a missing date");
+        const ai = blankEntry("k", "https://e.com");
+        ai.meta.authors = [{ first: "A", last: "B" }];
+        ai.status.authors = "ai";
+        check(chipsFor(ai, "mla").some(c => c.kind === "ai" && /author/.test(c.text)), "an AI-suggested author is flagged");
+        ai.edited.add("authors");
+        check(!chipsFor(ai, "mla").some(c => c.kind === "ai"), "the AI flag goes away once the student edits that field");
+        const journal = blankEntry("k", "");
+        journal.meta.sourceType = "journal";
+        check(chipsFor(journal, "mla").some(c => /Journal details missing: volume, issue, pages/.test(c.text)), "a journal lists its missing details");
+
+        document.getElementById("summary").textContent = failures ? `${failures} check(s) failed.` : "All checks passed.";
+        document.getElementById("summary").className = `summary ${failures ? "fail" : "pass"}`;
+    </script>
+</body>
+
+</html>

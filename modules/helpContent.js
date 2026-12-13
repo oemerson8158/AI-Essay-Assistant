@@ -18,7 +18,7 @@ const SAMPLE = "This is a sample tutorial. Real step-by-step help is written in 
 
 const HELP_CONTENT = {
   editor: {
-    title: "The editor",
+    title: "The Editor",
     steps: [
       SAMPLE,
       "Type your essay in the middle. Use B, I, and U to make selected text bold, italic, or underlined, and the Pageless and Page buttons to change how the editor looks.",
@@ -26,7 +26,7 @@ const HELP_CONTENT = {
     ]
   },
   outline: {
-    title: "The Outline tab",
+    title: "The Outline Tab",
     steps: [
       "Press Add Template and choose one of your templates. It is copied into this document, and you can have one template per document.",
       "Open each section and fill in the boxes with your own ideas. Gray text under a label tells you what to write. Boxes marked optional can be skipped.",
@@ -35,7 +35,7 @@ const HELP_CONTENT = {
     ]
   },
   sidebar: {
-    title: "The left sidebar",
+    title: "The Left Sidebar",
     steps: [
       "After you apply your outline, this sidebar lists one tab for each section. Pick a tab to write that part of your essay in the middle.",
       "Each tab shows its Purpose and the Points to cover that you wrote in your outline. Add Directly From Outline puts your own points into the tab at your cursor, and Undo takes them back out.",
@@ -44,11 +44,11 @@ const HELP_CONTENT = {
     ]
   },
   format: {
-    title: "The Format tab",
+    title: "The Format Tab",
     steps: [SAMPLE, "The Format tab is built in Phase 9."]
   },
   material: {
-    title: "The Material tab",
+    title: "The Material Tab",
     steps: [
       "Press Add source files and choose the articles or readings you are writing about. You can pick several at once. Only the text of .txt, .pdf, and .docx files is read, so images and maps are left out.",
       "Each source shows a status: Reading, then Indexing, then Ready. Indexing is what lets the quote finder search a source by meaning, and it takes a moment. If it says Index failed, press Retry.",
@@ -57,16 +57,16 @@ const HELP_CONTENT = {
     ]
   },
   citations: {
-    title: "The Citations tab",
+    title: "The Citations Tab",
     steps: [
-      "The quote finder searches the sources in your Material tab. Describe what the quote says in your own words, for example, a statistic about phone use in class, and press Find Quote.",
-      "The words you get back are copied exactly from your source, and the app checks that before it shows them. If it can't find a match, it says so rather than guessing.",
-      "Copy puts the quote on your clipboard. Show in source opens the source on that page with the quote marked, so you can check the context before you use it.",
-      "The citation generator is added in a later phase."
+      "Citation generator: paste a link to a web page, an article, or a journal article (a DOI works too), choose a style, and press Make Citation. The app reads the source's own details and builds the citation in MLA, APA, Chicago, or Harvard. Changing the style re-formats it instantly.",
+      "Read the notes under the citation. They tell you what couldn't be found, and which details an AI suggested and you should check against the source. Press Edit details to fix or fill in anything, and the citation updates as you type. If a site can't be read, a blank form opens for you to fill in by hand.",
+      "In-text citation: the same link gives you the short form to put in your sentence, such as (Smith 45) or (Smith, 2020, p. 5). Add a page or paragraph if you have one. Chicago uses footnotes instead of parentheses, so it gives you a short footnote.",
+      "Quote finder: describe what a quote says in your own words and press Find Quote. It searches the sources in your Material tab, and the words it gives back are copied exactly from your source. Copy puts a quote on your clipboard, and Show in source opens it on its page."
     ]
   },
   wizard: {
-    title: "Making a template",
+    title: "Making a Template",
     steps: [
       "This is a sample tutorial. Real step-by-step help is written in Phase 12.",
       "Answer the questions about your writing, or leave them blank. Then choose a theme, or build a custom one from a sample essay.",

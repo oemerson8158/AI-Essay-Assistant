@@ -1095,7 +1095,7 @@ function endSession() {
     ed.tabEditors.clear();
     ed.leftSidebar.reset();
     ed.material.close();
-    ed.citations.refresh();
+    ed.citations.reset();
     ed.rich.setEditable(true);
     ed.rich.setHtml("");
     applyStageUi();
