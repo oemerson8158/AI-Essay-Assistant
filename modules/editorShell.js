@@ -74,6 +74,9 @@ import { createOutlineTab } from "./outlineTab.js";
 import { createLeftSidebar } from "./leftSidebar.js";
 import { createMaterialTab } from "./materialTab.js";
 import { createCitationsTab } from "./citationsTab.js";
+import { createFormatTab } from "./formatTab.js";
+import { normalizeFormat, isStyleId, styleVars, FORMAT_STYLES, DETAIL_FIELDS } from "./formatRules.js";
+import { hasFormatting } from "./formatApply.js";
 import { normalizeLoadedTemplate } from "./templateOps.js";
 import { copyAllSources, listSavedSources, removeSource } from "./sourceStore.js";
 import {
@@ -100,7 +103,7 @@ const KEY_STEP = 16;
 // The right sidebar's tabs. `help` is the key of the "?" tutorial for the tab.
 const TABS = [
   { id: "outline", label: "Outline", help: "outline", note: "Loading the outline\u2026" },
-  { id: "format", label: "Format", help: "format", note: "The Format tab is built in Phase 9." },
+  { id: "format", label: "Format", help: "format", note: "Loading the format options\u2026" },
   { id: "material", label: "Material", help: "material", note: "Loading your sources\u2026" },
   { id: "citations", label: "Citations", help: "citations", note: "The Citations tab is built in Phase 8." }
 ];
@@ -133,6 +136,10 @@ const ed = {
   leftSidebar: null,        // leftSidebar.js controller
   material: null,           // materialTab.js controller (Phase 7)
   citations: null,          // citationsTab.js controller (Phase 7)
+  formatTab: null,          // formatTab.js controller (Phase 9)
+  format: normalizeFormat(null), // { styleId, details } saved with the document
+  formatted: false,         // the essay carries roles (data-role), so a style is applied
+  lastFormattedHtml: null,  // the essay as Format/Undo last left it, to tell whether it was edited since
   leftRefreshTimer: null,
   transitioning: false      // a stage change is running
 };
@@ -504,6 +511,9 @@ function buildDom(root) {
   ui.tabPanels.material.textContent = "";
   ed.material = createMaterialTab({ panel: ui.tabPanels.material, host: materialHost });
   ed.citations = createCitationsTab({ panel: ui.tabPanels.citations, host: citationsHost });
+
+  // Phase 9: the Format tab
+  ed.formatTab = createFormatTab({ panel: ui.tabPanels.format, host: formatHost });
 
   selectTab("outline");
   ed.built = true;
@@ -1090,8 +1100,12 @@ function endSession() {
   ed.tabs = [];
   ed.activeTabId = null;
   ed.transitioning = false;
+  ed.format = normalizeFormat(null);
+  ed.formatted = false;
+  ed.lastFormattedHtml = null;
 
   if (ed.built) {
+    ed.formatTab.reset();
     ed.tabEditors.clear();
     ed.leftSidebar.reset();
     ed.material.close();
@@ -1173,6 +1187,8 @@ function loadContent(record) {
   const template = record.template ? normalizeLoadedTemplate(record.template) : null;
   ed.template = template && template.sections.length ? template : null;
   ed.outlineAnswers = normalizeAnswers(record.outlineAnswers);
+  ed.format = normalizeFormat(record.format);
+  ed.lastFormattedHtml = null;
 
   let stage = normalizeStage(record.stage);
   const tabs = stage === "tabs" ? normalizeTabs(record.tabs) : [];
@@ -1200,7 +1216,8 @@ function startAutosave(uid, docId) {
       stage: ed.stage,
       template: ed.template,
       outlineAnswers: ed.outlineAnswers,
-      tabs: collectTabs()
+      tabs: collectTabs(),
+      format: ed.format
     }),
     getRevision: () => ed.revision,
     setRevision: (n) => { ed.revision = n; },
@@ -1339,6 +1356,8 @@ function applyStageUi() {
 
   ed.outline.render();
   ed.leftSidebar.render();
+  refreshFormatView();
+  ed.formatTab.render();
   updateWordCount();
   updateToolbarState();
 }
@@ -1714,6 +1733,187 @@ async function returnToTabs() {
   showNotice("Your tabs were restored.", { sticky: true });
 }
 
+///////////////////////////////////////////////////////////////////////////
+// The Format tab (Phase 9)
+//  The essay is "formatted" when its paragraphs carry roles (data-role). The
+//  look comes from editor.css, keyed by role, reading CSS custom properties
+//  that formatRules.js produces for the chosen style; this section keeps the
+//  editor element's fmt-on / fmt-<style> classes and those properties in step
+//  with the document, and does the two things that change the essay's HTML:
+//  commitFormat (apply a style, or switch style) and undoFormat. Both write a
+//  Firestore transaction, so either everything is saved or nothing is.
+///////////////////////////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: refreshFormatView
+//  Inputs: None
+//  Outputs: Works out whether the essay is formatted, and sets the editor's
+//    classes and the style's CSS custom properties to match. The classes are
+//    only on the main editor, never on the tab editors, and never in the
+//    saved HTML.
+///////////////////////////////////////////////////////////////////////////
+function refreshFormatView() {
+  if (!ui.editorEl || !ed.rich) return;
+
+  ed.formatted = ed.stage !== "tabs" && hasFormatting(ed.rich.getHtml());
+  ui.editorEl.classList.toggle("fmt-on", ed.formatted);
+  FORMAT_STYLES.forEach(s => ui.editorEl.classList.toggle(`fmt-${s.id}`, ed.formatted && s.id === ed.format.styleId));
+
+  Object.entries(styleVars(ed.format.styleId)).forEach(([name, value]) => ui.editorEl.style.setProperty(name, value));
+  if (ed.pageView) ed.pageView.refresh();
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: formatProblemText
+//  Inputs: err (from commitStageChange)
+//  Outputs: A sentence for the Format tab saying why nothing was changed
+///////////////////////////////////////////////////////////////////////////
+function formatProblemText(err) {
+  const code = err && err.code;
+  console.error("EDITOR: format change failed:", code || (err && err.name));
+  if (code === "revision-conflict") return "This document was changed on another device or browser tab, so nothing was changed here. Save your work, reopen the document, and try again.";
+  if (code === "not-found") return "This document no longer exists, so it can't be changed.";
+  return "Couldn't reach the server, so nothing was changed. Check your connection and try again.";
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: commitFormat
+//  Inputs: { html, format } (the formatted essay and the style and details
+//    that produced it)
+//  Outputs: Promise of { ok, message }. In ONE transaction writes a
+//    before-format snapshot (the essay and format as they were), the new
+//    essay, and the format. Only after that succeeds does the editor change,
+//    so a failed save leaves everything exactly as it was.
+///////////////////////////////////////////////////////////////////////////
+async function commitFormat({ html, format }) {
+  if (!ed.docId || ed.stage === "tabs") return { ok: false, message: "Combine your tabs first." };
+  const token = ed.openToken;
+
+  const oldHtml = ed.rich.getHtml();
+  const oldFormat = JSON.parse(JSON.stringify(ed.format));
+  const nextFormat = normalizeFormat(format);
+
+  setEditing(false);
+  let newRevision;
+  try {
+    newRevision = await commitStageChange(ed.docId, ed.revision, {
+      snapshot: { kind: "before-format", mainHtml: oldHtml, tabs: [], format: oldFormat },
+      fields: { mainHtml: html, format: nextFormat }
+    });
+  } catch (err) {
+    if (token === ed.openToken) setEditing(true);
+    return { ok: false, message: formatProblemText(err) };
+  }
+  if (token !== ed.openToken) return { ok: false, message: "" };
+
+  ed.revision = newRevision;
+  ed.format = nextFormat;
+  ed.rich.setHtml(html);
+  ed.lastFormattedHtml = ed.rich.getHtml();
+  ed.autosave.resetClean();
+  setEditing(true);
+  refreshFormatView();
+  updateWordCount();
+  return { ok: true, message: "" };
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: undoFormat
+//  Inputs: None
+//  Outputs: Promise of { ok, message, cancelled }. Puts back the essay and
+//    style from the newest before-format snapshot and deletes that snapshot
+//    in the same transaction, so pressing Undo again goes back one step
+//    further. The details typed since are kept. If the essay has been edited
+//    since it was formatted, asks first, because those edits would be lost.
+///////////////////////////////////////////////////////////////////////////
+async function undoFormat() {
+  if (!ed.docId || ed.stage === "tabs" || ed.transitioning || !ed.autosave) return { ok: false, message: "Combine your tabs first." };
+  const token = ed.openToken;
+
+  const saved = await ed.autosave.flush();
+  if (token !== ed.openToken) return { ok: false, message: "" };
+  if (!saved) return { ok: false, message: "Your latest changes couldn't be saved yet, so nothing was undone. Try again once the status says Saved." };
+
+  let snapshot;
+  try {
+    snapshot = await getLatestSnapshot(ed.docId, "before-format");
+  } catch (err) {
+    return { ok: false, message: formatProblemText(err) };
+  }
+  if (token !== ed.openToken) return { ok: false, message: "" };
+  if (!snapshot) return { ok: false, message: "There is nothing to undo." };
+
+  const edited = ed.lastFormattedHtml === null || ed.rich.getHtml() !== ed.lastFormattedHtml;
+  if (edited) {
+    const go = await confirmDialog({
+      title: "Undo format?",
+      message: "Your essay will go back to how it was before the last format. Any edits you have made since then will be lost.",
+      confirmLabel: "Undo format",
+      danger: true
+    });
+    if (!go || token !== ed.openToken) return { ok: false, cancelled: true };
+  }
+
+  const mainHtml = typeof snapshot.mainHtml === "string" ? snapshot.mainHtml : "";
+  const styleId = snapshot.format && isStyleId(snapshot.format.styleId) ? snapshot.format.styleId : ed.format.styleId;
+  const nextFormat = { styleId, details: ed.format.details };
+
+  setEditing(false);
+  let newRevision;
+  try {
+    newRevision = await commitStageChange(ed.docId, ed.revision, {
+      fields: { mainHtml, format: nextFormat },
+      deleteSnapshotId: snapshot.id
+    });
+  } catch (err) {
+    if (token === ed.openToken) setEditing(true);
+    return { ok: false, message: formatProblemText(err) };
+  }
+  if (token !== ed.openToken) return { ok: false, message: "" };
+
+  ed.revision = newRevision;
+  ed.format = nextFormat;
+  ed.rich.setHtml(mainHtml);
+  ed.lastFormattedHtml = ed.rich.getHtml();
+  ed.autosave.resetClean();
+  setEditing(true);
+  refreshFormatView();
+  updateWordCount();
+  return { ok: true, message: "" };
+}
+
+// What the Format tab may ask of this screen.
+const formatHost = {
+  getState: () => ({
+    hasDoc: !!ed.docId,
+    stage: ed.stage,
+    format: ed.format,
+    formatted: ed.formatted,
+    get html() { return ed.rich.getHtml(); }
+  }),
+  getOpenToken: () => ed.openToken,
+
+  setStyle: (styleId) => {
+    if (!isStyleId(styleId)) return;
+    ed.format = { ...ed.format, styleId };
+    refreshFormatView();
+    if (ed.autosave) ed.autosave.markDirty();
+  },
+
+  setDetail: (id, value) => {
+    if (!Object.prototype.hasOwnProperty.call(DETAIL_FIELDS, id)) return;
+    const text = String(value || "").replace(/[\r\n]+/g, " ").slice(0, DETAIL_FIELDS[id].max);
+    ed.format = { ...ed.format, details: { ...ed.format.details, [id]: text } };
+    if (ed.autosave) ed.autosave.markDirty();
+  },
+
+  setEditing,
+  flush: () => (ed.autosave ? ed.autosave.flush() : Promise.resolve(false)),
+  commit: commitFormat,
+  undo: undoFormat,
+  hasUndo: async () => !!(ed.docId && await getLatestSnapshot(ed.docId, "before-format"))
+};
+
 // What the Outline tab and the left sidebar may ask of this screen.
 const outlineHost = {
   getDoc: () => ({ stage: ed.stage, template: ed.template, outlineAnswers: ed.outlineAnswers }),
@@ -1854,6 +2054,7 @@ function initEditor() {
 //    expandLeftSidebar(), collapseLeftSidebar(), getLeftContent() (the
 //                         element Phase 6 fills with the tab list)
 //    selectTab(id), getTabPanel(id)  the right sidebar's tabs and panels
+//    getFormat()      { styleId, details } (Phase 9); isFormatted()
 ///////////////////////////////////////////////////////////////////////////
 const editorApi = {
   flush: () => (ed.autosave ? ed.autosave.flush() : Promise.resolve(true)),
@@ -1867,6 +2068,8 @@ const editorApi = {
   getStage: () => ed.stage,
   getTemplate: () => ed.template,
   getOutlineAnswers: () => ed.outlineAnswers,
+  getFormat: () => ed.format,
+  isFormatted: () => ed.formatted,
   getTabPanel: (id) => (ui.tabPanels ? ui.tabPanels[id] || null : null)
 };
 

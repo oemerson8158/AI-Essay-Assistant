@@ -45,7 +45,14 @@ const HELP_CONTENT = {
   },
   format: {
     title: "The Format Tab",
-    steps: [SAMPLE, "The Format tab is built in Phase 9."]
+    steps: [
+      "Choose a style: MLA 9, APA 7, Chicago, or Harvard. Then fill in your Document details. Only the boxes that style needs are shown, and they become your header or title page.",
+      "Press Format. The app works out which lines are your title, headings, block quotes, and reference list, then sets the fonts, spacing, indents, and a header or title page. Your words stay as you wrote them. The AI is only asked about short lines it can't tell apart, such as a heading and a short sentence.",
+      "Read What changed, under the buttons. Yellow notes tell you what to check, such as a missing detail or references that aren't in alphabetical order.",
+      "Once your essay is formatted, choosing another style restyles it at once. Press Format again after you add new headings or change your details.",
+      "Undo format puts your essay back as it was before the last format. Press it again to go back one step further. If you have edited since, it asks first, because those edits would be lost.",
+      "If you have outline tabs, press Progress to Revision Stage first. Format is switched off while your essay is in separate tabs."
+    ]
   },
   material: {
     title: "The Material Tab",

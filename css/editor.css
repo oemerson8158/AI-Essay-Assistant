@@ -2,7 +2,9 @@
 /* Oliver Emerson - 2026 */
 
 /* Colors and radii come from the tokens in base.css. Phase 9 adds the
-   per-style formatting rules (fmt-mla and so on) to this file. */
+   formatting rules to this file (see PHASE 9 at the end): they are keyed by
+   data-role and read the --fmt-* custom properties that formatRules.js
+   produces for the chosen style, so the numbers live in one place. */
 
 /***************************************************************************
  * THE SCREEN
@@ -1691,4 +1693,204 @@ html.ed-active body {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 6px;
+}
+/***************************************************************************
+ * PHASE 9: FORMAT TAB
+ *  An essay is "formatted" when its paragraphs carry a data-role. The editor
+ *  element then has the classes fmt-on and fmt-<style> (editorShell.js) and
+ *  the style's numbers as --fmt-* custom properties (formatRules.js
+ *  styleVars). Nothing below holds a number that belongs to one style, so the
+ *  screen and the Word export read the same rule data.
+ *
+ *  A paragraph with no data-role (text typed after formatting) looks like
+ *  body text, so new writing matches straight away.
+ *
+ *  Page breaks are drawn on screen as a dashed line and a small label. They
+ *  are pseudo-elements, so they are never part of the essay's text.
+ ***************************************************************************/
+
+.ed-editor.fmt-on {
+  font-family: var(--fmt-font);
+  font-size: var(--fmt-size);
+  color: #000000;
+}
+
+/* ---- Body text (and anything typed since) ---- */
+.ed-editor.fmt-on p,
+.ed-editor.fmt-on p[data-role="body"] {
+  margin: var(--fmt-body-before) 0 var(--fmt-body-after);
+  text-indent: var(--fmt-body-indent);
+  text-align: left;
+  line-height: var(--fmt-body-line);
+  font-weight: normal;
+  font-style: normal;
+}
+
+/* ---- Title ---- */
+.ed-editor.fmt-on p[data-role="title"] {
+  margin: 0 0 var(--fmt-body-after);
+  text-indent: 0;
+  text-align: var(--fmt-title-align);
+  font-weight: var(--fmt-title-weight);
+  font-style: var(--fmt-title-style);
+}
+
+/* ---- Headings ---- */
+.ed-editor.fmt-on h1[data-role],
+.ed-editor.fmt-on h2[data-role],
+.ed-editor.fmt-on h3[data-role] {
+  margin: var(--fmt-body-before) 0 var(--fmt-body-after);
+  text-indent: 0;
+  font-size: 1em;
+  line-height: var(--fmt-body-line);
+}
+
+.ed-editor.fmt-on h1[data-role] { text-align: var(--fmt-h1-align); font-weight: var(--fmt-h1-weight); font-style: var(--fmt-h1-style); }
+.ed-editor.fmt-on h2[data-role] { text-align: var(--fmt-h2-align); font-weight: var(--fmt-h2-weight); font-style: var(--fmt-h2-style); }
+.ed-editor.fmt-on h3[data-role] { text-align: var(--fmt-h3-align); font-weight: var(--fmt-h3-weight); font-style: var(--fmt-h3-style); }
+
+/* ---- Block quotes: indented, no side rule ---- */
+.ed-editor.fmt-on blockquote[data-role] {
+  margin: var(--fmt-bq-before) 0 var(--fmt-bq-after) var(--fmt-bq-indent);
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-indent: 0;
+  line-height: var(--fmt-bq-line);
+}
+
+/* ---- Reference list: its title starts a new page; entries hang ---- */
+.ed-editor.fmt-on p[data-role="refsTitle"] {
+  position: relative;
+  margin: 2.6em 0 0;
+  text-indent: 0;
+  text-align: var(--fmt-refs-align);
+  font-weight: var(--fmt-refs-weight);
+  line-height: var(--fmt-refs-line);
+  break-before: page;
+  page-break-before: always;
+}
+
+.ed-editor.fmt-on p[data-role="refEntry"] {
+  margin: 0 0 var(--fmt-refs-gap);
+  padding-left: var(--fmt-refs-hang);
+  text-indent: calc(-1 * var(--fmt-refs-hang));
+  text-align: left;
+  line-height: var(--fmt-refs-line);
+}
+
+/* ---- The generated header block and title page ---- */
+.ed-editor.fmt-on p[data-role="hdrline"] {
+  margin: 0;
+  text-indent: 0;
+  text-align: var(--fmt-front-align);
+  line-height: var(--fmt-front-line);
+}
+
+.ed-editor.fmt-on p[data-role="tptitle"],
+.ed-editor.fmt-on p[data-role="tptitleend"] {
+  margin: var(--fmt-tp-offset) 0 0;
+  text-indent: 0;
+  text-align: var(--fmt-front-align);
+  font-weight: var(--fmt-tp-weight);
+  line-height: var(--fmt-front-line);
+}
+
+.ed-editor.fmt-on p[data-role="tpline"],
+.ed-editor.fmt-on p[data-role="tpend"] {
+  margin: 0;
+  text-indent: 0;
+  text-align: var(--fmt-front-align);
+  line-height: var(--fmt-front-line);
+}
+
+.ed-editor.fmt-on p[data-role="tptitle"] + p[data-role="tpline"],
+.ed-editor.fmt-on p[data-role="tptitle"] + p[data-role="tpend"] {
+  margin-top: var(--fmt-tp-gap);
+}
+
+/* The title page ends the page */
+.ed-editor.fmt-on p[data-role="tpend"],
+.ed-editor.fmt-on p[data-role="tptitleend"] {
+  position: relative;
+  margin-bottom: 2.6em;
+  break-after: page;
+  page-break-after: always;
+}
+
+/* On-screen page-break markers (never part of the text) */
+.ed-editor.fmt-on p[data-role="refsTitle"]::before,
+.ed-editor.fmt-on p[data-role="tpend"]::after,
+.ed-editor.fmt-on p[data-role="tptitleend"]::after {
+  content: "Page break";
+  position: absolute;
+  left: 0;
+  right: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  text-align: center;
+  text-indent: 0;
+  color: #9a9aa2;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ed-editor.fmt-on p[data-role="refsTitle"]::before {
+  top: -1.6em;
+  padding-top: 0.5em;
+  border-top: 1px dashed #b4b4bc;
+}
+
+.ed-editor.fmt-on p[data-role="tpend"]::after,
+.ed-editor.fmt-on p[data-role="tptitleend"]::after {
+  bottom: -1.6em;
+  padding-bottom: 0.5em;
+  border-bottom: 1px dashed #b4b4bc;
+}
+
+/* ---- The Format tab's own controls (the cards reuse the Citations cards' look) ---- */
+
+.fm-style {
+  width: 100%;
+}
+
+.fm-details-heading {
+  margin-top: 14px;
+}
+
+.fm-state {
+  margin: 0 0 10px;
+}
+
+.fm-state:empty,
+.fm-details-note[hidden] {
+  display: none;
+}
+
+.fm-details-note {
+  margin: 4px 0 0;
+  color: #6b4e00;
+}
+
+.fm-undo-row {
+  margin-top: 8px;
+}
+
+.fm-undo-row .btn-secondary {
+  width: 100%;
+}
+
+.fm-lines {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.fm-stage-note {
+  margin-top: 12px;
 }

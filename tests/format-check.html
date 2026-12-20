@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Format check</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/editor.css">
+    <style>
+        body { padding: 20px; }
+        main { max-width: 1000px; margin: 0 auto; }
+        h1 { font-size: 1.3em; margin: 0 0 6px; }
+        h2 { font-size: 1.05em; margin: 0 0 8px; }
+        .panel { background: var(--color-surface); border: 1px solid var(--color-border-soft); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+        .summary { font-weight: bold; margin: 0 0 10px; }
+        .pass { color: #2f6b23; }
+        .fail { color: var(--color-danger-text); }
+        ul.results { margin: 0; padding-left: 20px; font-size: 0.88em; line-height: 1.5; max-height: 340px; overflow: auto; }
+        ul.results li.fail { font-weight: bold; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+        .stage { height: 640px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+        .stage .ed-sheet { min-height: 11in; }
+        .stage .ed-editor { min-height: 0; }
+        .tick { font-size: 0.85em; color: var(--color-text-muted); }
+        pre { margin: 8px 0 0; padding: 10px; max-height: 220px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--color-surface-alt); border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Format check</h1>
+        <p class="tool-hint">Developer page for the Format tab's building blocks (<code>formatRules.js</code>, <code>formatRoles.js</code>, <code>formatApply.js</code>, and the Phase 9 rules in <code>editor.css</code>). It needs no sign-in, touches no data, and makes no AI call. Part 1 runs automatic checks. Part 2 is the visual check from Build Plan 9.6: a five-page essay you can format in each style, to compare against the Purdue OWL sample papers on a laptop and on an iPad.</p>
+
+        <div class="panel">
+            <h2>Part 1: automatic checks</h2>
+            <p id="summary" class="summary">Running...</p>
+            <ul id="results" class="results"></ul>
+        </div>
+
+        <div class="panel">
+            <h2>Part 2: see each style</h2>
+            <p class="tool-hint">Press a style. The first press formats the plain essay (the heading levels come from a fixed answer key standing in for the AI). Every press after that restyles the already-formatted text from its stored roles, exactly as the Format tab's style menu does, so press them in any order and the words should never change. Use Page view to see the approximate page guides.</p>
+            <div class="row" id="style-buttons"></div>
+            <div class="row">
+                <div class="view-toggle" role="group" aria-label="Page view">
+                    <button type="button" class="view-toggle-btn" id="mode-pageless" aria-pressed="false">Pageless</button>
+                    <button type="button" class="view-toggle-btn view-toggle-active" id="mode-page" aria-pressed="true">Page</button>
+                </div>
+                <button type="button" class="btn-secondary" id="reset">Back to plain text</button>
+                <span class="tick" id="words"></span>
+            </div>
+            <p class="tool-hint" id="notes" style="margin:0 0 8px;"></p>
+            <div class="ed-scroll ed-page stage" id="scroll">
+                <div class="ed-sheet"><div class="ed-editor" id="editor" aria-label="Sample essay"></div></div>
+            </div>
+            <details>
+                <summary class="tick">Show the HTML that would be saved</summary>
+                <pre id="html"></pre>
+            </details>
+        </div>
+    </main>
+
+    <script type="module">
+        import { runChecks } from "./format-checks.js";
+        import { FORMAT_STYLES, getRules, styleVars } from "../modules/formatRules.js";
+        import { formatDocument, prepareFormat } from "../modules/formatApply.js";
+        import { sanitizeHtml, plainTextOf } from "../modules/sanitize.js";
+
+        // ---------------- Part 1
+        const results = runChecks();
+        const failed = results.filter(r => !r.ok);
+        const summary = document.getElementById("summary");
+        summary.textContent = failed.length === 0 ? `All ${results.length} checks passed.` : `${failed.length} of ${results.length} checks FAILED.`;
+        summary.className = `summary ${failed.length === 0 ? "pass" : "fail"}`;
+        const list = document.getElementById("results");
+        [...failed, ...results.filter(r => r.ok)].forEach(r => {
+            const li = document.createElement("li");
+            li.className = r.ok ? "pass" : "fail";
+            li.textContent = `${r.ok ? "\u2713" : "\u2717"} ${r.name}${r.detail ? ` (${r.detail})` : ""}`;
+            list.appendChild(li);
+        });
+
+        // ---------------- Part 2: a five-page sample essay
+        const DETAILS = { title: "The Cost of Silence in Public Life", studentName: "Jane Doe", instructor: "Dr. Alan Smith", course: "English 101: Composition", institution: "Lincoln High School", date: "2027-03-03" };
+
+        const SENTENCES = [
+            "Silence is rarely neutral, and in public life it often carries a cost that people only notice years later.",
+            "When citizens stop speaking about a problem, institutions learn that the problem can safely be ignored (Smith 41).",
+            "This pattern appears in schools, workplaces, and governments alike, and it shapes how each of them treats its members.",
+            "Historians have described how small silences add up until a community can no longer name what it has lost.",
+            "A fair reading of the evidence suggests that speaking up is uncomfortable but that staying quiet is more expensive.",
+            "The following sections trace where silence begins, how it spreads, and what ordinary people can do to interrupt it."
+        ];
+        const para = (n, seed) => Array.from({ length: n }, (_, i) => SENTENCES[(i + seed) % SENTENCES.length]).join(" ");
+        const QUOTE = "\u201CThe habit of silence does not arrive all at once. It is built from a thousand small decisions to let a remark pass, to leave a question unasked, and to assume that someone else will speak first, until the whole community has practiced being quiet for so long that speaking feels like a kind of trespass against the order that everyone has agreed, without ever saying so, to keep.\u201D (Smith 87)";
+
+        const HEADINGS = { 0: "title", "Introduction": "h1", "Where Silence Begins": "h1", "In the Classroom": "h2", "At Work": "h2", "How Silence Spreads": "h1", "What People Can Do": "h1", "Conclusion": "h1" };
+
+        const plain = [
+            "<p>The Cost of Silence in Public Life</p>",
+            "<p>Introduction</p>", `<p>${para(7, 0)}</p>`, `<p>${para(6, 2)}</p>`,
+            "<p>Where Silence Begins</p>", `<p>${para(7, 1)}</p>`,
+            "<p>In the Classroom</p>", `<p>${para(8, 3)}</p>`, `<p>${para(6, 4)}</p>`,
+            "<p>At Work</p>", `<p>${para(8, 5)}</p>`, `<p>${QUOTE}</p>`, `<p>${para(5, 0)}</p>`,
+            "<p>How Silence Spreads</p>", `<p>${para(9, 2)}</p>`, `<p>${para(7, 3)}</p>`,
+            "<p>What People Can Do</p>", `<p>${para(8, 4)}</p>`, `<p>${para(7, 1)}</p>`,
+            "<p>Conclusion</p>", `<p>${para(7, 5)}</p>`,
+            "<p>Works Cited</p>",
+            "<p>Alvarez, Rosa. <i>Quiet Rooms: How Workplaces Learn Not to Listen</i>. Harbor Press, 2019.</p>",
+            "<p>Okafor, Chidi. \u201CThe Price of Saying Nothing.\u201D <i>Journal of Civic Life</i>, vol. 12, no. 3, 2021, pp. 55\u201378.</p>",
+            "<p>Smith, Alan. <i>The Habit of Silence</i>. Meridian Books, 2015.</p>",
+            "<p>Tanaka, Mei. \u201CWhy Students Stay Quiet.\u201D <i>Schooling Today</i>, 4 May 2022, www.example.edu/quiet.</p>"
+        ].join("");
+
+        // The answer key standing in for the AI: heading text -> role.
+        function answerKey(html) {
+            const prepared = prepareFormat({ html, styleId: "mla", details: DETAILS });
+            const key = {};
+            prepared.detected.candidates.forEach(c => {
+                const text = prepared.blocks[c.i].text;
+                key[c.i] = c.kind === "title" ? "title" : (HEADINGS[text] || "body");
+            });
+            return key;
+        }
+
+        const editor = document.getElementById("editor");
+        const scroll = document.getElementById("scroll");
+        const notes = document.getElementById("notes");
+        let current = sanitizeHtml(plain);
+        let formattedOnce = false;
+
+        function show(html, styleId) {
+            editor.innerHTML = html;
+            const on = formattedOnce;
+            editor.classList.toggle("fmt-on", on);
+            FORMAT_STYLES.forEach(s => editor.classList.toggle(`fmt-${s.id}`, on && s.id === styleId));
+            Object.entries(styleVars(styleId || "mla")).forEach(([k, v]) => editor.style.setProperty(k, v));
+            document.getElementById("html").textContent = html;
+            document.getElementById("words").textContent = `${plainTextOf(html).split(/\s+/).filter(Boolean).length} words`;
+        }
+
+        function apply(styleId) {
+            const first = !formattedOnce;
+            const done = formatDocument({ html: current, styleId, details: DETAILS, ai: first ? answerKey(current) : null });
+            if (!done.ok) { notes.textContent = "That did not work: the text check failed."; return; }
+            current = done.html;
+            formattedOnce = true;
+            show(current, styleId);
+            notes.textContent = `${done.summary.lines.join(" ")} ${done.summary.notes.map(n => `[${n.kind}] ${n.text}`).join(" ")}`;
+        }
+
+        const buttons = document.getElementById("style-buttons");
+        FORMAT_STYLES.forEach(s => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn-primary";
+            b.textContent = s.name;
+            b.addEventListener("click", () => apply(s.id));
+            buttons.appendChild(b);
+        });
+
+        document.getElementById("reset").addEventListener("click", () => {
+            current = sanitizeHtml(plain);
+            formattedOnce = false;
+            show(current, "mla");
+            notes.textContent = "";
+        });
+
+        const setMode = (page) => {
+            scroll.classList.toggle("ed-page", page);
+            scroll.classList.toggle("ed-pageless", !page);
+            document.getElementById("mode-page").setAttribute("aria-pressed", String(page));
+            document.getElementById("mode-pageless").setAttribute("aria-pressed", String(!page));
+            document.getElementById("mode-page").classList.toggle("view-toggle-active", page);
+            document.getElementById("mode-pageless").classList.toggle("view-toggle-active", !page);
+        };
+        document.getElementById("mode-page").addEventListener("click", () => setMode(true));
+        document.getElementById("mode-pageless").addEventListener("click", () => setMode(false));
+
+        show(current, "mla");
+    </script>
+</body>
+
+</html>

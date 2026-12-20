@@ -483,6 +483,8 @@ async function saveDocumentWithRevision(docId, expectedRevision, data) {
 //      snapshot document in the same commit
 //    fields — the document fields to change (for example mainHtml, tabs,
 //      stage)
+//    deleteSnapshotId — optional id of a snapshot to delete in the same
+//      commit (Undo format uses the snapshot it has just restored)
 //  Outputs: Promise<number> — the new revision. Rejects with
 //    error.code "revision-conflict" or "not-found", as
 //    saveDocumentWithRevision does.
@@ -490,7 +492,7 @@ async function saveDocumentWithRevision(docId, expectedRevision, data) {
 //    transaction checks the revision, writes the snapshot, and updates the
 //    document, so either all of it happens or none of it does.
 ///////////////////////////////////////////////////////////////////////////
-async function commitStageChange(docId, expectedRevision, { snapshot = null, fields }) {
+async function commitStageChange(docId, expectedRevision, { snapshot = null, fields, deleteSnapshotId = null }) {
   const ref = doc(db, DOCUMENTS_COLLECTION, docId);
   const snapshotRef = snapshot ? doc(collection(db, DOCUMENTS_COLLECTION, docId, "snapshots")) : null;
 
@@ -511,6 +513,7 @@ async function commitStageChange(docId, expectedRevision, { snapshot = null, fie
     }
 
     if (snapshotRef) transaction.set(snapshotRef, { ...snapshot, createdAt: serverTimestamp() });
+    if (deleteSnapshotId) transaction.delete(doc(db, DOCUMENTS_COLLECTION, docId, "snapshots", deleteSnapshotId));
 
     const nextRevision = currentRevision + 1;
     transaction.update(ref, {

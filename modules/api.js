@@ -493,6 +493,45 @@ async function lookupCitationRequest({ url, setStatus = () => {}, isStale = () =
   return { ok: true, data: result.data };
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: analyzeFormat
+//  Inputs: { style, items (from buildAiItems in formatApply.js, up to 40),
+//    setStatus, isStale, shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, roles }          roles is { [paragraphIndex]: role }
+//    { ok: false, message }       fit to show the student
+//    { ok: false, cancelled: true }
+//  Summary: Asks /format/analyze which of the short ambiguous lines are the
+//    title, headings, or body text. The roles are checked again in
+//    formatRoles.js before they are used.
+///////////////////////////////////////////////////////////////////////////
+async function analyzeFormat({ style, items, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await requestWithRetry({
+    path: "/format/analyze",
+    body: { style, items },
+    label: "Checking your headings...",
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't check your headings right now. Try again in a moment."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.tooLong ? (result.message || "That is too long to check in one go.") : result.message };
+
+  const list = result.data && result.data.roles;
+  if (!Array.isArray(list)) {
+    console.error("FORMAT: invalid worker result format");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+
+  const roles = {};
+  list.forEach(entry => {
+    if (entry && Number.isInteger(entry.n) && typeof entry.role === "string") roles[entry.n] = entry.role;
+  });
+  return { ok: true, roles };
+}
+
 export {
   workerFetch,
   ensureAiNotice,
@@ -503,5 +542,6 @@ export {
   embedTexts,
   pickQuote,
   lookupCitationRequest,
+  analyzeFormat,
   WORKER_BASE_URL
 };
