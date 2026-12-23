@@ -1894,3 +1894,236 @@ html.ed-active body {
 .fm-stage-note {
   margin-top: 12px;
 }
+
+/***************************************************************************
+ * PHASE 10: ARGUMENT ANALYSIS
+ *  The panel (argumentAnalysis.js) and the temporary highlight
+ *  (argumentHighlight.js). The highlight is a separate layer on the sheet,
+ *  never part of the essay's HTML, so it can't be saved, copied, or exported.
+ ***************************************************************************/
+
+.ed-sheet {
+  position: relative;
+}
+
+.arg-hl-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.arg-hl {
+  position: absolute;
+  background: rgba(255, 214, 10, 0.38);
+  box-shadow: 0 0 0 2px rgba(214, 140, 0, 0.55);
+  border-radius: 3px;
+  animation: arg-hl-in 0.5s ease-out;
+}
+
+@keyframes arg-hl-in {
+  from { background: rgba(255, 214, 10, 0.75); box-shadow: 0 0 0 6px rgba(214, 140, 0, 0.35); }
+  to { background: rgba(255, 214, 10, 0.38); box-shadow: 0 0 0 2px rgba(214, 140, 0, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arg-hl { animation: none; }
+}
+
+.arg-panel[hidden],
+.fm-analysis[hidden] {
+  display: none;
+}
+
+.arg-panel {
+  margin-top: 16px;
+}
+
+.arg-heading {
+  margin-bottom: 6px;
+}
+
+.arg-buttons .btn-primary,
+.arg-buttons .btn-secondary {
+  width: 100%;
+  min-height: 44px;
+}
+
+.arg-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.arg-buttons [hidden] {
+  display: none;
+}
+
+.arg-summary {
+  margin: 10px 0 8px;
+  font-weight: 600;
+}
+
+.arg-summary:empty,
+.arg-status:empty {
+  display: none;
+}
+
+.arg-empty {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: #eef6ec;
+  border: 1px solid #c8dec3;
+  border-radius: var(--radius-md);
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+
+.arg-delta {
+  margin: 0 0 8px;
+}
+
+.arg-subheading {
+  margin: 14px 0 6px;
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.arg-card {
+  margin: 0 0 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-left: 4px solid #8aa4c8;
+  border-radius: var(--radius-md);
+}
+
+.arg-card-auto {
+  border-left-color: #b9b9c2;
+}
+
+.arg-card-changed {
+  border-left-color: #d9a441;
+}
+
+.arg-card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arg-card-head:focus-visible {
+  outline: 3px solid #2b6cb0;
+  outline-offset: -3px;
+}
+
+.arg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.arg-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.arg-kind {
+  background: #e8eef8;
+  color: #23406b;
+}
+
+.arg-kind-evidence { background: #e6f2e6; color: #245a24; }
+.arg-kind-consistency { background: #efe9f7; color: #46306b; }
+.arg-kind-fallacy { background: #f8e8e8; color: #7a2323; }
+.arg-kind-citation,
+.arg-kind-format { background: #eeeeee; color: #3d3d3d; }
+
+.arg-card-body {
+  padding: 0 12px 12px;
+}
+
+.arg-card-body[hidden] {
+  display: none;
+}
+
+.arg-expl {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.arg-snippet-label {
+  margin: 8px 0 4px;
+  font-size: 0.8em;
+  color: var(--color-text-muted);
+}
+
+.arg-snippet {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid #e0c96b;
+  background: #fffbea;
+  font-style: italic;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.arg-questions {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+.arg-questions li {
+  margin-bottom: 4px;
+}
+
+.arg-changed-note {
+  margin: 8px 0 0;
+}
+
+.arg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.arg-act {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.arg-details {
+  margin: 10px 0 0;
+}
+
+.arg-details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.arg-runs {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85em;
+  line-height: 1.6;
+}

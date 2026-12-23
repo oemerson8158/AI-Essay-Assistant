@@ -40,7 +40,11 @@ const HELP_CONTENT = {
       "After you apply your outline, this sidebar lists one tab for each section. Pick a tab to write that part of your essay in the middle.",
       "Each tab shows its Purpose and the Points to cover that you wrote in your outline. Add Directly From Outline puts your own points into the tab at your cursor, and Undo takes them back out.",
       "Add Transition suggests an example sentence that links one tab to the next. It is only an example: rewrite it in your own words.",
-      "When every part is written, press Progress to Revision Stage to combine the tabs into one document. Return to tabs undoes that, but edits you made since will be lost."
+      "When every part is written, press Progress to Revision Stage to combine the tabs into one document. Return to tabs undoes that, but edits you made since will be lost.",
+      "In the revision stage this sidebar holds Argument analysis (it isn't offered for personal narratives or lab reports). Press Analyze My Argument. It reads your essay and lists up to six problems that weaken your argument, such as a gap in the reasoning, a claim with no support, or two parts that disagree. It may find none, and that is a good result.",
+      "Open a finding to see why it matters, the passage it is about, and questions to ask yourself. Show in essay scrolls to the passage and highlights it for a few seconds. The highlight is never part of your essay. The analysis asks questions and never rewrites your work.",
+      "Resolve a finding once you have dealt with it, or Dismiss one you disagree with. Both go under their own headings and can be restored, and neither comes back when you analyze again. The Automatic checks need no AI: they look at your citations, quotations, and reference list, and update as you write.",
+      "A long essay is read in sections, and Stop pauses it. Check the rest carries on where it stopped. If you edit a passage a finding points to, it is marked Text changed, and analyzing again brings it up to date."
     ]
   },
   format: {

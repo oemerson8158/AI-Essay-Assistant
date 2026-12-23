@@ -31,6 +31,8 @@
 //                        and puts the text in the editor: { ok, message }
 //    undo()              { ok, message, cancelled }
 //    hasUndo()           Promise<boolean>
+//    analysisAllowed()   true if this document can use argument analysis
+//    mountAnalysis(slot) puts the Argument analysis panel into slot
 //
 //  All text goes on the page as text nodes.
 //
@@ -105,12 +107,19 @@ function createFormatTab({ panel, host }) {
     result
   );
 
+  // Argument analysis, for a document still drafting (one that skipped the
+  // outline). Once the essay reaches the revision stage it lives in the left
+  // sidebar instead (Architecture 7.7).
+  const analysisSlot = h("div", { class: "cg-card fm-card fm-analysis" });
+  analysisSlot.hidden = true;
+
   panel.textContent = "";
   panel.append(
     h("p", { class: "tool-hint", text: "Format applies a style's layout: fonts, spacing, indents, headings, a header or title page, and the reference list. Your words stay yours: only layout changes, and Undo format puts everything back." }),
     stageNote,
     card,
-    actions
+    actions,
+    analysisSlot
   );
 
   ///////////////////////////////////////////////////////////////////////
@@ -242,6 +251,10 @@ function createFormatTab({ panel, host }) {
 
     syncButtons();
     refreshUndo();
+
+    const showAnalysis = s.stage === "drafting" && host.analysisAllowed();
+    analysisSlot.hidden = !showAnalysis;
+    if (showAnalysis) host.mountAnalysis(analysisSlot);
   }
 
   ///////////////////////////////////////////////////////////////////////

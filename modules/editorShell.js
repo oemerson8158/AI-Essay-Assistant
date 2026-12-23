@@ -77,6 +77,10 @@ import { createCitationsTab } from "./citationsTab.js";
 import { createFormatTab } from "./formatTab.js";
 import { normalizeFormat, isStyleId, styleVars, FORMAT_STYLES, DETAIL_FIELDS } from "./formatRules.js";
 import { hasFormatting } from "./formatApply.js";
+import { createArgumentAnalysis } from "./argumentAnalysis.js";
+import { createHighlighter } from "./argumentHighlight.js";
+import { splitEssay } from "./argumentModel.js";
+import { categoryAllowsArgumentAnalysis } from "./defaultTemplates.js";
 import { normalizeLoadedTemplate } from "./templateOps.js";
 import { copyAllSources, listSavedSources, removeSource } from "./sourceStore.js";
 import {
@@ -137,6 +141,9 @@ const ed = {
   material: null,           // materialTab.js controller (Phase 7)
   citations: null,          // citationsTab.js controller (Phase 7)
   formatTab: null,          // formatTab.js controller (Phase 9)
+  analysis: null,           // argumentAnalysis.js controller (Phase 10)
+  analysisToken: null,      // the open token the analysis panel was last reset for
+  highlighter: null,        // argumentHighlight.js overlay on the sheet (Phase 10)
   format: normalizeFormat(null), // { styleId, details } saved with the document
   formatted: false,         // the essay carries roles (data-role), so a style is applied
   lastFormattedHtml: null,  // the essay as Format/Undo last left it, to tell whether it was edited since
@@ -515,6 +522,16 @@ function buildDom(root) {
   // Phase 9: the Format tab
   ed.formatTab = createFormatTab({ panel: ui.tabPanels.format, host: formatHost });
 
+  // Phase 10: argument analysis, and the highlight it draws over the essay
+  ed.highlighter = createHighlighter({
+    sheet: ui.sheet,
+    scroll: ui.scroll,
+    getEssay: () => splitEssay(ui.editorEl),
+    onLost: () => { if (ed.analysis) ed.analysis.markTextChanged(); }
+  });
+  ed.analysis = createArgumentAnalysis({ host: analysisHost });
+  ui.editorEl.addEventListener("pointerdown", () => { if (ed.highlighter) ed.highlighter.clear(); });
+
   selectTab("outline");
   ed.built = true;
   ed.outline.render();
@@ -599,6 +616,7 @@ function scheduleWordCount() {
 
 function onEditorChange() {
   if (ed.autosave) ed.autosave.markDirty();
+  if (ed.analysis) ed.analysis.essayChanged();
   scheduleWordCount();
   updateToolbarState();
   keepCaretVisible();
@@ -1106,6 +1124,8 @@ function endSession() {
 
   if (ed.built) {
     ed.formatTab.reset();
+    ed.analysis.reset();
+    ed.analysisToken = null;
     ed.tabEditors.clear();
     ed.leftSidebar.reset();
     ed.material.close();
@@ -1189,6 +1209,12 @@ function loadContent(record) {
   ed.outlineAnswers = normalizeAnswers(record.outlineAnswers);
   ed.format = normalizeFormat(record.format);
   ed.lastFormattedHtml = null;
+
+  // A different document: the analysis panel starts clean.
+  if (ed.analysisToken !== ed.openToken) {
+    if (ed.analysis) ed.analysis.reset();
+    ed.analysisToken = ed.openToken;
+  }
 
   let stage = normalizeStage(record.stage);
   const tabs = stage === "tabs" ? normalizeTabs(record.tabs) : [];
@@ -1761,6 +1787,7 @@ function refreshFormatView() {
 
   Object.entries(styleVars(ed.format.styleId)).forEach(([name, value]) => ui.editorEl.style.setProperty(name, value));
   if (ed.pageView) ed.pageView.refresh();
+  if (ed.analysis) ed.analysis.render();   // its automatic checks depend on the style and on formatting
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1908,10 +1935,59 @@ const formatHost = {
   },
 
   setEditing,
+  analysisAllowed: () => analysisCategoryAllowed(),
+  mountAnalysis: (slot) => ed.analysis.attach(slot),
   flush: () => (ed.autosave ? ed.autosave.flush() : Promise.resolve(false)),
   commit: commitFormat,
   undo: undoFormat,
   hasUndo: async () => !!(ed.docId && await getLatestSnapshot(ed.docId, "before-format"))
+};
+
+///////////////////////////////////////////////////////////////////////////
+// Argument analysis (Phase 10)
+//  The panel lives in the left sidebar once the essay is in the revision
+//  stage, and in the Format tab for a document still drafting (one that
+//  skipped the outline). The highlight is an overlay on the sheet and is
+//  never part of the essay's HTML.
+///////////////////////////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: analysisCategoryAllowed
+//  Outputs: false for personal narratives and lab reports, which have no
+//    argument to analyze; true otherwise, including a document with no
+//    template
+///////////////////////////////////////////////////////////////////////////
+function analysisCategoryAllowed() {
+  return categoryAllowsArgumentAnalysis(ed.template ? ed.template.category : "argumentative");
+}
+
+// What the argument analysis panel may ask of this screen.
+const analysisHost = {
+  getState: () => ({
+    hasDoc: !!ed.docId,
+    docId: ed.docId,
+    stage: ed.stage,
+    category: ed.template ? ed.template.category : "argumentative",
+    styleId: ed.format.styleId,
+    formatted: ed.formatted
+  }),
+  getEssay: () => splitEssay(ui.editorEl),
+  getOpenToken: () => ed.openToken,
+
+  highlight: (target) => {
+    if (!ed.highlighter || ed.stage === "tabs") return false;
+    const found = ed.highlighter.show(target);
+    // On a narrow screen the sidebars cover the essay, so close them.
+    if (found && !isWide()) { setLeftOpen(false); setRightOpen(false); }
+    return found;
+  },
+  clearHighlight: () => { if (ed.highlighter) ed.highlighter.clear(); },
+  refreshHighlight: () => { if (ed.highlighter) ed.highlighter.refresh(); },
+
+  openFormatTab: () => {
+    setRightOpen(true);
+    selectTab("format", { focus: false });
+  }
 };
 
 // What the Outline tab and the left sidebar may ask of this screen.
@@ -1967,7 +2043,8 @@ const leftHost = {
     if (!isWide()) setLeftOpen(false);
   },
   progressToRevision,
-  returnToTabs
+  returnToTabs,
+  mountAnalysis: (slot) => ed.analysis.attach(slot)
 };
 
 ///////////////////////////////////////////////////////////////////////////

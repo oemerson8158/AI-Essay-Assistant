@@ -532,6 +532,73 @@ async function analyzeFormat({ style, items, setStatus = () => {}, isStale = () 
   return { ok: true, roles };
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: mapArgumentSection
+//  Inputs: { paragraphs ([string]), startIndex, setStatus, isStale,
+//    shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, items }          items is [{ p, kind, quote, note, cited }]
+//    { ok: false, message }       fit to show the student
+//    { ok: false, cancelled: true }
+//  Summary: Pass 1 of argument analysis: asks /argument/map for the argument's
+//    moves in one section of the essay (at most 6,500 characters).
+///////////////////////////////////////////////////////////////////////////
+async function mapArgumentSection({ paragraphs, startIndex, label = "Reading your essay...", setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await requestWithRetry({
+    path: "/argument/map",
+    body: { paragraphs, startIndex },
+    label,
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't read that part of your essay right now. Try again in a moment."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.message };
+
+  const items = result.data && result.data.items;
+  if (!Array.isArray(items)) {
+    console.error("ARGUMENT: invalid worker result format (map)");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+  return { ok: true, items };
+}
+
+///////////////////////////////////////////////////////////////////////////
+//  Function: critiqueArgument
+//  Inputs: { style, paragraphCount, maps, previous, repeat, setStatus,
+//    isStale, shouldStop }
+//  Outputs: Promise of one of
+//    { ok: true, findings }       findings may be empty: no problems
+//    { ok: false, message }
+//    { ok: false, cancelled: true }
+//  Summary: Pass 2 of argument analysis: sends every section's map and the
+//    earlier findings to /argument/critique. The findings are checked against
+//    the essay (argumentModel.js verifyFindings) before anything is shown.
+///////////////////////////////////////////////////////////////////////////
+async function critiqueArgument({ style, paragraphCount, maps, previous, repeat, label = "Analyzing your argument...", setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
+  const result = await requestWithRetry({
+    path: "/argument/critique",
+    body: { style, paragraphCount, maps, previous, repeat },
+    label,
+    setStatus,
+    isStale,
+    shouldStop,
+    fallbackMessage: "Couldn't analyze your argument right now. Try again in a moment."
+  });
+
+  if (result.cancelled) return { ok: false, cancelled: true };
+  if (!result.ok) return { ok: false, message: result.message };
+
+  const findings = result.data && result.data.findings;
+  if (!Array.isArray(findings)) {
+    console.error("ARGUMENT: invalid worker result format (critique)");
+    return { ok: false, message: "The server sent back something unexpected. Try again." };
+  }
+  return { ok: true, findings };
+}
+
 export {
   workerFetch,
   ensureAiNotice,
@@ -543,5 +610,7 @@ export {
   pickQuote,
   lookupCitationRequest,
   analyzeFormat,
+  mapArgumentSection,
+  critiqueArgument,
   WORKER_BASE_URL
 };

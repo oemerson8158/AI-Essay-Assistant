@@ -199,10 +199,11 @@ function createLeftSidebar({ container, host }) {
 
     const category = doc.template ? doc.template.category : "argumentative";
     if (categoryAllowsArgumentAnalysis(category)) {
-      container.appendChild(h("div", { class: "ls-analysis" },
-        h("h4", { class: "ls-heading", text: "Argument analysis" }),
-        h("p", { class: "tool-hint", text: "Argument analysis is added in a later phase." })
-      ));
+      // The panel (argumentAnalysis.js) is one long-lived element that moves
+      // into this slot each time the sidebar is drawn.
+      const slot = h("div", { class: "ls-analysis" });
+      container.appendChild(slot);
+      host.mountAnalysis(slot);
     }
 
     const back = h("button", { type: "button", class: "btn-secondary ls-return", text: "Return to tabs" });
