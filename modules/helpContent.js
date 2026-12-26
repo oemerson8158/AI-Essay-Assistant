@@ -22,7 +22,8 @@ const HELP_CONTENT = {
     steps: [
       SAMPLE,
       "Type your essay in the middle. Use B, I, and U to make selected text bold, italic, or underlined, and the Pageless and Page buttons to change how the editor looks.",
-      "Your work saves by itself a few seconds after you stop typing. Press Save to save right now, and use the Home button to leave."
+      "Your work saves by itself a few seconds after you stop typing. Press Save to save right now, and use the Home button to leave.",
+      "Press Export to download your essay as a Word file or save it as a PDF. Format it first to get your style's header or title page."
     ]
   },
   outline: {

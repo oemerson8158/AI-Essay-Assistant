@@ -80,6 +80,7 @@ import { hasFormatting } from "./formatApply.js";
 import { createArgumentAnalysis } from "./argumentAnalysis.js";
 import { createHighlighter } from "./argumentHighlight.js";
 import { splitEssay } from "./argumentModel.js";
+import { createExportMenu } from "./exportMenu.js";
 import { categoryAllowsArgumentAnalysis } from "./defaultTemplates.js";
 import { normalizeLoadedTemplate } from "./templateOps.js";
 import { copyAllSources, listSavedSources, removeSource } from "./sourceStore.js";
@@ -141,6 +142,7 @@ const ed = {
   material: null,           // materialTab.js controller (Phase 7)
   citations: null,          // citationsTab.js controller (Phase 7)
   formatTab: null,          // formatTab.js controller (Phase 9)
+  exportMenu: null,         // exportMenu.js controller (Phase 11)
   analysis: null,           // argumentAnalysis.js controller (Phase 10)
   analysisToken: null,      // the open token the analysis panel was last reset for
   highlighter: null,        // argumentHighlight.js overlay on the sheet (Phase 10)
@@ -273,9 +275,8 @@ function buildTopBar() {
     class: "btn-secondary ed-export",
     id: "ed-export",
     text: "Export",
-    title: "Exporting is built in a later phase."
+    title: "Download as Word or PDF"
   });
-  ui.export.disabled = true;
 
   const help = h("button", {
     type: "button",
@@ -521,6 +522,14 @@ function buildDom(root) {
 
   // Phase 9: the Format tab
   ed.formatTab = createFormatTab({ panel: ui.tabPanels.format, host: formatHost });
+
+  // Phase 11: Word and PDF export
+  ed.exportMenu = createExportMenu({
+    button: ui.export,
+    getDocument: () => (ed.docId
+      ? { html: ed.rich.getHtml(), styleId: ed.format.styleId, title: ed.title, stage: ed.stage }
+      : null)
+  });
 
   // Phase 10: argument analysis, and the highlight it draws over the essay
   ed.highlighter = createHighlighter({
@@ -1123,6 +1132,7 @@ function endSession() {
   ed.lastFormattedHtml = null;
 
   if (ed.built) {
+    ed.exportMenu.reset();
     ed.formatTab.reset();
     ed.analysis.reset();
     ed.analysisToken = null;

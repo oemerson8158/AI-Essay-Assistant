@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Export check</title>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/editor.css">
+  <link rel="stylesheet" href="../css/print.css">
+</head>
+<body>
+  <!-- Open through Live Server. Checks the export model, then lets you
+       download or print a sample essay in each style (Build Plan 11.3). -->
+  <div id="page">
+    <h1>Export check</h1>
+    <div id="buttons"></div>
+    <pre id="results">Running…</pre>
+  </div>
+  <script type="module">
+    import { buildExportModel, fileName, exportWord, preparePrint, loadDocxLibrary, buildDocx } from "../modules/exporters.js";
+    import { FORMAT_STYLES, getRules } from "../modules/formatRules.js";
+    import { prepareFormat, finishFormat } from "../modules/formatApply.js";
+    import { resolveRoles } from "../modules/formatRoles.js";
+
+    const para = "The library stays open late because students need a quiet place to work, and the data from last spring shows that evening visits rose sharply. ".repeat(3);
+    const raw = `<p>Why Libraries Should Stay Open</p><p>${para}<b>Bold</b>, <i>italic</i>, <u>underlined</u>.</p>`
+      + `<p>The Evidence</p>` + `<p>${para}</p>`.repeat(6)
+      + `<p>"${para}" (Lee 4).</p><p>Works Cited</p>`
+      + `<p>Lee, Ana. "Late Hours and Student Success in Public Libraries." Journal of Library Practice, vol. 4, no. 2, 2025, pp. 1-20.</p>`;
+    const details = { title: "Why Libraries Should Stay Open", studentName: "Sam Rivera", instructor: "Dr. Chen", course: "English 101", institution: "Coastal High School", date: "2026-12-26" };
+
+    function formatted(styleId) {
+      const prepared = prepareFormat({ html: raw, styleId, details });
+      const result = finishFormat(prepared, resolveRoles(prepared.blocks, prepared.detected, []));
+      return result.ok ? result.html : raw;
+    }
+
+    let failed = 0;
+    const lines = [];
+    const check = (name, ok) => { if (!ok) failed++; lines.push(`${ok ? "PASS" : "FAIL"}  ${name}`); };
+
+    for (const { id, name } of FORMAT_STYLES) {
+      const model = buildExportModel(formatted(id), id);
+      const refs = model.find(p => p.role === "refsTitle");
+      check(`${name}: reference list starts a new page`, !!refs && refs.pageBreakBefore);
+      const end = model.findIndex(p => p.role === "tpend");
+      if (getRules(id).front.kind === "titlePage") check(`${name}: title page is followed by a page break`, end >= 0 && model[end + 1].pageBreakBefore);
+      check(`${name}: bold, italic, underline kept`, ["bold", "italic", "underline"].every(m => model.some(p => p.runs.some(r => r[m]))));
+    }
+    check("unsafe characters are removed from file names", fileName('A/B: "C"?', "docx") === "A B C.docx");
+    check("an empty title still gives a name", fileName("", "docx") === "Essay.docx");
+
+    for (const { id, name } of FORMAT_STYLES) {
+      for (const [label, run] of [
+        [`Word, ${name}`, () => exportWord({ html: formatted(id), styleId: id, title: `Sample ${name}` })],
+        [`PDF, ${name}`, () => { preparePrint({ html: formatted(id), styleId: id }); window.print(); }]
+      ]) {
+        const button = document.createElement("button");
+        button.className = "btn-secondary";
+        button.textContent = label;
+        button.onclick = run;
+        document.getElementById("buttons").appendChild(button);
+      }
+    }
+
+    try {
+      const lib = await loadDocxLibrary();
+      const blob = await lib.Packer.toBlob(buildDocx(lib, formatted("mla"), "mla"));
+      check("the docx library loads and builds a file", blob.size > 1000);
+    } catch (err) {
+      check(`the docx library loads and builds a file (${err.message})`, false);
+    }
+
+    window.sample = { formatted, raw };
+    document.getElementById("results").textContent = `${lines.join("\n")}\n\n${failed ? `${failed} failed` : "All passed"}`;
+  </script>
+</body>
+</html>
