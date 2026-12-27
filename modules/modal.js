@@ -1,12 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // modal.js
-//  A small dialog system used across the app: Create Template, delete
-//  confirmations now, and the conflict and unsaved-changes dialogs in later
-//  phases. Ported from the Reader's app.js (openModal / closeModal) and
-//  extended with a confirmDialog() that returns a promise.
-//
-//  Only one dialog is open at a time; opening another replaces it. Escape or
-//  a click outside the dialog closes it.
+//  Dialogs, including confirmDialog(), which returns a promise. One is open at a
+//  time; Escape or an outside click closes it.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -41,8 +36,6 @@ function closeModal() {
 //    buttons), onClose (optional; called when the dialog closes for any
 //    reason, including Escape, a click outside, or being replaced)
 //  Outputs: Shows a dialog over the page, replacing any open one
-//  Summary: Focus starts on the action marked autofocus, or on the dialog
-//    itself if none is.
 ///////////////////////////////////////////////////////////////////////////
 function openModal(title, contentEl, actions, onClose = null) {
   closeModal();
@@ -106,8 +99,7 @@ function openModal(title, contentEl, actions, onClose = null) {
 //  Inputs: { title, message, confirmLabel, cancelLabel, danger }
 //  Outputs: Promise<boolean> — true if the student confirmed; false if they
 //    cancelled, pressed Escape, or clicked outside
-//  Summary: Focus starts on Cancel, so pressing Enter by accident never
-//    confirms. With danger set, the confirm button is red.
+//  Summary: Focus starts on Cancel, so a stray Enter never confirms.
 ///////////////////////////////////////////////////////////////////////////
 function confirmDialog({
   title,

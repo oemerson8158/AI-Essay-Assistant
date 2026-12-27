@@ -1,19 +1,11 @@
 ///////////////////////////////////////////////////////////////////////////
 // chunking.js
-//  Cuts each page of a source into the windows the quote finder searches
-//  (Architecture 7.10, Build Plan 7.2): runs of two or three sentences, at
-//  most about 450 characters, each overlapping the one before it by one
-//  sentence, so a quote that falls across a boundary is still whole in at
-//  least one window.
+//  Cuts source pages into overlapping windows of 2 or 3 sentences (about 450
+//  characters) for the quote finder, so a quote on a boundary is still whole.
 //
-//  A chunk is { p, s, e }: the page index and the start and end offsets
-//  into that page's text. The chunk's text is never stored; it is re-cut
-//  with chunkText(), which is why a source's vectors only need { p, s, e, v }.
-//
-//  The tuning knobs are constants at the top, because Build Plan 7.8 asks
-//  you to adjust the chunk size if the quote finder falls short. Changing
-//  any of them changes every chunk, so sources indexed earlier must be
-//  indexed again (bump CHUNKING_VERSION so the app knows).
+//  A chunk is { p, s, e } (page index and offsets); its text is re-cut with
+//  chunkText(), never stored. Changing a tuning constant requires bumping
+//  CHUNKING_VERSION so sources are indexed again.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -54,12 +46,8 @@ function cutLongSpan(text, span) {
 //  Function: chunkPage
 //  Inputs: text (one page's text), pageIndex
 //  Outputs: [{ p, s, e }] the page's windows, in order
-//  Summary: Starts a window at a sentence, adds following sentences while
-//    there are fewer than MAX_SENTENCES and the window stays within
-//    MAX_CHUNK_CHARS (a window always has at least one sentence, even a long
-//    one), then
-//    starts the next window at the last sentence of this one. A page that is
-//    one sentence long gives one chunk.
+//  Summary: Each window starts on the previous one's last sentence and holds
+//    up to MAX_SENTENCES or MAX_CHUNK_CHARS, but always at least one sentence.
 ///////////////////////////////////////////////////////////////////////////
 function chunkPage(text, pageIndex) {
   const sentences = splitSentences(text).flatMap(span => cutLongSpan(text, span));

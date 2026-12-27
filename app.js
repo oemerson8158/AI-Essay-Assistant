@@ -1,17 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // app.js
-//  Entry point of the AI Essay Assistant. It wires the screens together and
-//  decides which one shows, based on whether someone is signed in.
+//  Entry point. Wires the screens together and picks one based on sign-in state.
+//  State and events live in modules/state.js, so modules never import this file.
 //
-//  Unlike the Reader's app.js, this file owns no shared state and is not
-//  imported by the feature modules. State lives in modules/state.js, and
-//  modules talk to each other through its event bus, so there are no
-//  circular imports.
-//
-//  Startup is deliberately noisy and hard to hang: each step logs a line
-//  starting "APP:" to the console, any failure is shown on the loading
-//  screen, and if Firebase's sign-in listener hasn't reported after a few
-//  seconds, Firebase is asked directly.
+//  Startup is noisy on purpose: each step logs "APP:", failures show on the
+//  loading screen, and Firebase is asked directly if its sign-in listener is slow.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -51,8 +44,7 @@ function reportStartupError(err) {
 
 ///////////////////////////////////////////////////////////////////////////
 //  Wiring the screens
-//  Each is wrapped separately, so a problem in one (say, the placeholder
-//  screens) doesn't stop the login screen from working.
+//  Each is wrapped separately, so one failure doesn't stop login from working.
 ///////////////////////////////////////////////////////////////////////////
 
 [
@@ -84,10 +76,8 @@ on(EVENTS.HOME_REQUESTED, (detail) => {
 
 ///////////////////////////////////////////////////////////////////////////
 //  Auth state
-//  Drives which screen shows on load and after sign-in or sign-out. Firebase
-//  calls this once as soon as it knows whether someone is signed in (until
-//  then the loading screen shows, so a signed-in student never sees a
-//  flash of the login form), and again on every sign-in and sign-out.
+//  Picks the screen on load, sign-in, and sign-out. The loading screen stays until
+//  Firebase answers, so a signed-in student never sees the login form flash.
 ///////////////////////////////////////////////////////////////////////////
 
 let authReported = false; // true once handleAuth has run at least once
@@ -97,8 +87,8 @@ let authReported = false; // true once handleAuth has run at least once
 //  Inputs: user (the Firebase user, or null)
 //  Outputs: Records who is signed in, tells the other modules, and shows
 //    Home or the login screen
-//  Summary: If anything in here fails, the error is shown and the login
-//    screen is displayed anyway, so the app never stays on "Loading…".
+//  Summary: Errors still show the login screen, so the app never sticks on
+//    "Loading…".
 ///////////////////////////////////////////////////////////////////////////
 function handleAuth(user) {
   authReported = true;
@@ -117,9 +107,7 @@ function handleAuth(user) {
 
     resetLoginForm();
 
-    // Other modules listen for this to stop running work and clear their
-    // screens, for example Home empties its lists on sign-out, and later an
-    // AI run for the last user is cancelled.
+    // Lets modules stop running work and clear their screens.
     emit(EVENTS.AUTH_CHANGED, user);
 
     if (user) {
@@ -135,7 +123,6 @@ function handleAuth(user) {
     try {
       showScreen("login");
     } catch {
-      // Nothing more can be done.
     }
   }
 }
@@ -143,9 +130,7 @@ function handleAuth(user) {
 onAuthChange(handleAuth);
 log("waiting for Firebase's sign-in state");
 
-// Fallback: the listener normally answers within a second or two. If it
-// hasn't by now, ask Firebase directly rather than leave the student on
-// "Loading…".
+// If the auth listener hasn't answered by now, ask Firebase directly.
 setTimeout(async () => {
   if (authReported) return;
 

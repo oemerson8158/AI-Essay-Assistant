@@ -1,31 +1,13 @@
 ///////////////////////////////////////////////////////////////////////////
 // defaultTemplates.js
-//  The 10 built-in essay themes, as data. Generated from the
-//  "Default Essay Templates" PDF: every section name, field label, and
-//  prompt (the bracketed text, without the brackets) is the PDF's wording.
+//  The 10 built-in themes, worded as in the "Default Essay Templates" PDF.
 //
-//  Shape of a theme (see Architecture section 5):
-//    { themeId, name, category, sections: [ {
-//        id, name, purpose,
-//        fields: [ { id, label, prompt, optional } ]
-//    } ] }
+//    { themeId, name, category, sections: [{ id, name, purpose,
+//      fields: [{ id, label, prompt, optional }] }] }
 //
-//  - The "(Section N)" markers in the PDF are not stored. They are generated
-//    from each section's position wherever sections are shown, so
-//    duplicating, removing, or reordering a section always renumbers.
-//  - Ids are fixed and readable ("lit-s2", "lit-s2-f3"), so personalization
-//    (Phase 4) can be checked against them. They contain no dots, because a
-//    dot in a map key is awkward in Firestore field paths. A section
-//    duplicated later gets a new random id.
-//  - "purpose" is one sentence per section, shown in the left sidebar while
-//    writing. The PDF has none, so these were written for this app; edit
-//    them here.
-//  - Only the DBQ's two "(Optional)" outside-evidence fields carry
-//    optional: true.
-//
-//  The exported data is frozen, so code that tries to change it in place
-//  throws an error instead of silently changing every future template. Use
-//  buildTemplateFromTheme() or getDefaultTheme() for a copy you can edit.
+//  Section numbers come from position. Ids have no dots (Firestore field paths).
+//  "purpose" text was written for this app. The data is frozen; use
+//  buildTemplateFromTheme() or getDefaultTheme() for an editable copy.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -51,7 +33,6 @@ const DBQ_THEME_ID = "dbq";
 //    { name, purpose, fields: [ [label, prompt, optional?], ... ] }
 //  Outputs: A theme object with ids filled in: "<abbr>-s<n>" for sections
 //    and "<abbr>-s<n>-f<m>" for fields
-//  Summary: Lets the data below be written as compact lists.
 ///////////////////////////////////////////////////////////////////////////
 function defineTheme({ themeId, abbr, name, category, sections }) {
   return {
@@ -864,7 +845,7 @@ function getThemeName(themeId) {
 //  Inputs: themeId
 //  Outputs: { title, themeId, category, sections } ready to pass to
 //    createTemplateRecord (an editable copy), or null for an unknown theme
-//  Summary: The unpersonalized starting point. The wizard (Phase 4) sends
+//  Summary: The unpersonalized starting point. The wizard sends
 //    these sections to /template/personalize before saving.
 ///////////////////////////////////////////////////////////////////////////
 function buildTemplateFromTheme(themeId) {

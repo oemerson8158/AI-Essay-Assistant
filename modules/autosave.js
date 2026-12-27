@@ -1,34 +1,16 @@
 ///////////////////////////////////////////////////////////////////////////
 // autosave.js
-//  Keeps the open document saved and protects the student's work
-//  (Architecture 7.3). It knows nothing about Firebase or the page: the
-//  editor shell hands it the functions it needs, which also lets it be
-//  tested on its own.
+//  Keeps the open document saved. It has no Firebase or page code; the editor
+//  passes in the functions it needs.
 //
-//    Autosave      runs 3 seconds after the last change (markDirty), and
-//                  also when the page is hidden. flush() saves right now
-//                  if there is anything unsaved (the shell calls it on a
-//                  tab switch or a stage change); saveNow({ reason:
-//                  "manual" }) is the Save button.
-//    Dirty         isDirty() says whether anything is unsaved. It drives
-//                  the status text and the Home button's popup.
-//    Two devices   each save compares the document's revision. If another
-//                  device saved in between, the student is asked to Keep
-//                  mine, Load the other version, or Save mine as a copy.
-//    Offline       a failed save leaves the document marked unsaved, keeps
-//                  the local backup, and retries (sooner when the browser
-//                  says it's back online).
-//    Local backup  the latest unsaved content is mirrored to localStorage
-//                  (at most once a second), removed after a successful
-//                  save, and offered back if the app reopens with a backup
-//                  newer than the cloud copy (readBackup, backupIsNewer).
-//    Size guard    warns at about 700 KB and refuses to save over 1 MB,
-//                  Firestore's limit, instead of failing again and again.
+//    Autosave      3 s after the last change and when the page is hidden
+//    Two devices   a revision check offers Keep mine, Load theirs, or Save a copy
+//    Offline       stays unsaved and retries
+//    Local backup  unsaved content is mirrored to localStorage and offered back
+//    Size guard    warns at about 700 KB, refuses over Firestore's 1 MB
 //
-//  The status is reported as { state, text, detail }, where state is one of
-//    "saved" | "saving" | "unsaved" | "conflict" | "error"
-//  and text is the short label ("Saved", "Saving…", "Not saved"). detail is
-//  a longer sentence for the error states, or "".
+//  Status is { state, text, detail }; state is "saved", "saving", "unsaved",
+//  "conflict", or "error".
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -100,12 +82,6 @@ function readBackup(storage, key) {
   return null;
 }
 
-///////////////////////////////////////////////////////////////////////////
-//  Function: backupIsNewer
-//  Inputs: backup (from readBackup), record (the document from Firestore)
-//  Outputs: true if the backup holds work the cloud copy doesn't: it was
-//    written after the cloud copy's last save, and its content differs
-///////////////////////////////////////////////////////////////////////////
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (value && typeof value === "object") {
@@ -114,6 +90,12 @@ function stable(value) {
   return JSON.stringify(value);
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: backupIsNewer
+//  Inputs: backup (from readBackup), record (the document from Firestore)
+//  Outputs: true if the backup holds work the cloud copy doesn't: it was
+//    written after the cloud copy's last save, and its content differs
+///////////////////////////////////////////////////////////////////////////
 function backupIsNewer(backup, record) {
   if (!backup || !record) return false;
   const b = backup.data;

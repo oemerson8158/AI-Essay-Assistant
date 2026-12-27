@@ -1,31 +1,13 @@
 ///////////////////////////////////////////////////////////////////////////
 // formatRoles.js
-//  Role detection for the Format tab (Architecture 7.8, Build Plan 9.3).
+//  Gives every paragraph a role (title, h1-h3, body, blockquote, refsTitle,
+//  refEntry), stored as data-role.
 //
-//  Formatting is "paragraph roles plus style rules": every paragraph of the
-//  essay gets one role (title, h1, h2, h3, body, blockquote, refsTitle,
-//  refEntry), stored as data-role, and the style decides how each role
-//  looks. This file works out the roles.
+//  Code decides what it can. Only short lines with no sentence ending go to
+//  /format/analyze, as excerpts. AI roles are validated and heading levels tidied.
+//  Existing roles are kept, so switching styles needs no AI.
 //
-//  Code decides everything it can:
-//    - a short line that says Works Cited, References, Bibliography and so
-//      on, and everything after it, is the reference list
-//    - a <blockquote>, or a paragraph that is one long quotation, is a block
-//      quote
-//    - everything else that clearly reads as a sentence or paragraph is body
-//  Only short lines with no sentence ending (they could be a title, a
-//  heading, or just a short line of body text) are "candidates". Those go to
-//  /format/analyze, and the AI sees a short excerpt of each, never the
-//  essay. Nothing the AI says is trusted blindly: roles are checked here,
-//  and heading levels are tidied so the first heading is level 1 and none
-//  is skipped.
-//
-//  Roles the student has already been given (from an earlier Format) are
-//  kept, so switching styles never needs the AI again; "check every
-//  paragraph again" ignores them.
-//
-//  readBlocks needs a browser's DOM (it reuses the sanitizer); the rest is
-//  plain functions.
+//  readBlocks needs a DOM; the rest is pure.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -96,8 +78,7 @@ function isAllBold(element) {
 //      generated  true for a block the app made (data-generated)
 //      text       the visible text, whitespace collapsed (a <br> is a space)
 //      inner      the block's inner HTML (already sanitized)
-//  Summary: The HTML is sanitized first, so what comes out is exactly what
-//    the editor would keep.
+//  Summary: Sanitized first, to match what the editor keeps.
 ///////////////////////////////////////////////////////////////////////////
 function readBlocks(html) {
   const clean = sanitizeHtml(typeof html === "string" ? html : "");
@@ -267,10 +248,8 @@ function compressHeadingLevels(roles) {
 //    roles   the final role of every paragraph ("" for empty and generated)
 //    unsure  how many candidates were decided by the fallback because no
 //            answer was available
-//  Summary: Only an answer for a candidate is used. The AI may name any of
-//    the eight roles, but "title" is accepted only for a paragraph at the top
-//    (and once), and "refsTitle" only when code found no reference-list
-//    heading. Anything else is ignored.
+//  Summary: Only candidates are accepted. "title" only once, at the top;
+//    "refsTitle" only if code found no heading.
 ///////////////////////////////////////////////////////////////////////////
 function resolveRoles(blocks, detected, ai, { fallback = true } = {}) {
   const roles = detected.roles.slice();

@@ -1,14 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // vectors.js
-//  The quote finder's vector math (Build Plan 7.5). No UI, no Firebase.
-//
-//  The worker sends each embedding as base64 of 768 signed bytes (int8): the
-//  unit-length vector scaled by 127 and rounded. That makes a vector 1,024
-//  characters instead of about 6,000, so 100 of them fit in one Firestore
-//  document. Cosine similarity is nearly unchanged by the rounding.
-//
-//  A decoded entry is { p, s, e, vec (Int8Array), norm (its length) }, with
-//  the length worked out once so a search is one dot product per chunk.
+//  Vector math for the quote finder. Embeddings arrive as base64 int8, about 1,024
+//  characters each. A decoded entry is { p, s, e, vec, norm }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -122,9 +115,7 @@ function topK(query, pools, k, minScore = -1) {
 //  Function: createLoaderCache
 //  Inputs: load (async function from a key to a value)
 //  Outputs: { get(key), drop(key), clear() }
-//  Summary: Remembers what load() returned for each key, and shares a load
-//    that is already running, so loading a source's vectors or pages happens
-//    once however many features ask for it. A failed load isn't remembered.
+//  Summary: Also shares a load already in progress. Failures aren't cached.
 ///////////////////////////////////////////////////////////////////////////
 function createLoaderCache(load) {
   const values = new Map(); // key -> promise

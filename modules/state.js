@@ -1,15 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // state.js
-//  Shared application state and a tiny event bus.
-//
-//  Modules read `state` directly and change it with setState(). When one
-//  module needs to tell another that something happened, it emit()s an
-//  event and the other module on()s it. Neither imports the other, which is
-//  what replaces the circular imports between app.js and the Reader's
-//  feature modules.
-//
-//  Rule of thumb: state.js imports nothing from this project, so any file
-//  may import it without creating a cycle.
+//  Shared state and a small event bus. Modules talk through events instead of
+//  importing each other. Import nothing here, to avoid cycles.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -24,8 +16,7 @@ const EVENTS = {
   // The Home screen asks for a document or template to be opened. detail is
   // the record from the list ({ id, title, ... }), or at least { id, title }
   // for a brand-new one. A listener should treat only id as reliable and read
-  // the record again from Firestore. (The placeholder screens in
-  // placeholders.js listen for these now; Phases 4 and 5 replace them.)
+  // the record again from Firestore.
   OPEN_DOCUMENT: "document:open",
   OPEN_TEMPLATE: "template:open",
 
@@ -40,8 +31,7 @@ const EVENTS = {
   TEMPLATE_PREVIEW: "template:preview" // the wizard hands a draft to Screen C (see the top of templateEditor.js)
 };
 
-// Shared application data. Later phases add keys here (the open document,
-// its tabs, the applied template, and so on).
+// Shared application data.
 const state = {
   currentUser: null,         // the signed-in Firebase user, or null
   currentScreen: "loading",  // see SCREENS in router.js
@@ -78,9 +68,7 @@ function off(event, handler) {
 //  Function: emit
 //  Inputs: event (string), detail (anything, passed to each handler)
 //  Outputs: Calls every handler registered for the event
-//  Summary: Each handler runs inside its own try/catch, so one handler that
-//    throws can't stop the others from running or break the code that
-//    emitted the event.
+//  Summary: One throwing handler can't stop the others.
 ///////////////////////////////////////////////////////////////////////////
 function emit(event, detail) {
   const set = listeners.get(event);
@@ -100,8 +88,6 @@ function emit(event, detail) {
 //  Inputs: patch (an object of keys to change)
 //  Outputs: Updates state, then emits "state:change" with only the keys whose
 //    value actually changed (nothing is emitted if none did)
-//  Summary: Warns about a key that isn't part of `state`, which is almost
-//    always a typo.
 ///////////////////////////////////////////////////////////////////////////
 function setState(patch) {
   const changed = {};

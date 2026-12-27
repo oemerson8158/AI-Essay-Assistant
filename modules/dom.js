@@ -1,7 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////
 // dom.js
-//  A tiny element builder shared by the Phase 6 modules. Strings become
-//  text nodes, so nothing is ever parsed as HTML (Architecture 9).
+//  Small element builder. Strings become text nodes, never HTML.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

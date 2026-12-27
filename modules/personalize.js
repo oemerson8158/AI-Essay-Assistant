@@ -1,27 +1,15 @@
 ///////////////////////////////////////////////////////////////////////////
 // personalize.js
-//  The browser side of template personalization (the worker route is
-//  /template/personalize). It:
-//    1. cleans the wizard's three answers (blank and "no" answers are removed
-//       before anything is sent, and if nothing is left no AI call is made),
-//    2. sends the template and the cleaned answers through the shared request
-//       queue,
-//    3. verifies the worker's answer on its own, without trusting it, and
-//    4. returns a template built from the ORIGINAL sections plus only what
-//       was verified: new prompt text, and any section the rules allowed to be
-//       added. Names, labels, ids, and order of the original sections never
-//       come from the worker's copy.
+//  Browser side of /template/personalize. Cleans the wizard answers, sends them,
+//  and verifies the reply. Only new prompts and allowed new sections are taken;
+//  names, ids, and order come from the original. Any problem returns the
+//  unpersonalized template.
 //
-//  When anything is wrong, the unpersonalized template comes back with a
-//  message, so the student can always continue.
-//
-//  Result shapes of personalizeTemplate():
+//  personalizeTemplate() returns
 //    { ok: true, sections, changes, personalized, promptsRewritten,
 //      fallback?, skipped?, message? }
-//    { ok: false, message }               — the request itself failed
-//    { ok: false, cancelled: true }       — the student pressed Stop
-//  where changes is [{ kind: "added" | "duplicated" | "removed", sectionId,
-//  name, reason }], for the preview's banner.
+//    { ok: false, message }
+//    { ok: false, cancelled: true }
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -57,8 +45,7 @@ const FALLBACK_MESSAGE =
 //  Outputs: The answer trimmed and capped, with copies of the fence tags
 //    removed, or "" if it is blank or clearly "no" ("no", "none", "n/a",
 //    "nope", "nothing", and a few similar)
-//  Summary: "No more than 5 pages" and "None yet, ask my teacher" are real
-//    answers and are kept; only an answer that is nothing but "no" is dropped.
+//  Summary: Only an answer that is nothing but "no" is dropped.
 ///////////////////////////////////////////////////////////////////////////
 function cleanAnswer(value) {
   if (typeof value !== "string") return "";
@@ -127,14 +114,9 @@ function isUsableText(value, max) {
 //  Inputs: original (the template's sections), resultSections and changes
 //    (from the worker)
 //  Outputs: { ok: true } or { ok: false, reason }
-//  Summary: Checks, independently of the worker, that:
-//    - the result has 1 to 20 sections;
-//    - every original section is either still there, in the original order,
-//      with the same field ids, labels, and count, or listed as removed with a
-//      reason;
-//    - no section appears that isn't listed as added or duplicated (with a
-//      reason), and no more than two are;
-//    - every prompt is usable text.
+//  Summary: Checks on its own that: there are 1 to 20 sections; originals
+//    are kept in order with the same fields, or removed with a reason; at most
+//    two are added, each with a reason; and every prompt is usable.
 ///////////////////////////////////////////////////////////////////////////
 function verifyPersonalization(original, resultSections, changes) {
   const fail = reason => ({ ok: false, reason });

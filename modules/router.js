@@ -1,21 +1,14 @@
 ///////////////////////////////////////////////////////////////////////////
 // router.js
-//  Decides which top-level screen is showing. Exactly one screen is visible
-//  at a time; the rest are hidden.
-//
-//  Screens: loading, login, home, wizard (template wizard), template-editor,
-//  and editor. Each has a container in index.html. Phases 3 to 6 fill the
-//  containers in; for now the wizard, template editor, and editor are
-//  placeholders.
+//  Shows one top-level screen at a time: loading, login, home, wizard,
+//  template-editor, or editor.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
 
 import { state, setState, emit, EVENTS } from "./state.js";
 
-// Screen name -> its container's id and the CSS display value to use when
-// it is showing (flex for the screens that lay themselves out as a row or
-// column, block for the rest).
+// Screen name -> container id and display value.
 const SCREENS = {
   loading: { id: "loading-screen", display: "flex" },
   login: { id: "login-screen", display: "flex" },
@@ -31,8 +24,6 @@ const SCREENS = {
 //  Outputs: Shows that screen, hides the others, records it in
 //    state.currentScreen, and emits "screen:changed" ({ from, to }) if the
 //    screen actually changed
-//  Summary: Other modules react to the event (for example, help.js closes
-//    its popup) instead of being called from here.
 ///////////////////////////////////////////////////////////////////////////
 function showScreen(screenName) {
   if (!SCREENS[screenName]) {

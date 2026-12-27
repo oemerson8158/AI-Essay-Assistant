@@ -1,27 +1,14 @@
 ///////////////////////////////////////////////////////////////////////////
 // outlineTab.js
-//  The right sidebar's Outline tab (Architecture 7.4).
+//  Outline tab: add a template to the document, fill in its sections, and apply it
+//  to create tabs.
 //
-//    No template   an "Add Template" button that opens a list of the
-//                  student's templates; choosing one copies it into the
-//                  document (one template per document).
-//    A template    an accordion of sections. Each header shows "(Section N)",
-//                  the name, and progress ("3 of 5 filled"). Each field shows
-//                  its label, its prompt as gray hint text, and an
-//                  auto-growing box. Optional fields are marked.
-//    Apply to Document creates the tabs (stage "drafting" only).
-//
-//  The tab knows nothing about Firebase or the editors: editorShell.js gives
-//  it a host with these functions:
-//    getDoc()                  { stage, template, outlineAnswers }
-//    listTemplates()           Promise of the student's templates
-//    importTemplate(id)        Promise of { ok, message }
-//    removeTemplate()          Promise of { ok, message }
+//  host:
+//    getDoc()           { stage, template, outlineAnswers }
+//    listTemplates(), importTemplate(id), removeTemplate()
 //    setAnswer(sectionId, fieldId, text)
-//    applyToDocument()         Promise
-//    confirm({ title, message, confirmLabel, danger })  Promise<boolean>
-//
-//  All student text enters the page through textContent or value.
+//    applyToDocument()
+//    confirm({ title, message, confirmLabel, danger })
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

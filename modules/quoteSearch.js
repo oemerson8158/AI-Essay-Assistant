@@ -1,25 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // quoteSearch.js
-//  The quote finder's pipeline (Architecture 7.10, Build Plan 7.7), with no
-//  UI and no direct network or Firebase calls. Everything it needs is
-//  passed in, so the app, the unit tests, and the evaluation page all run
-//  this same code.
+//  Quote finder pipeline, with dependencies passed in so tests can run it.
+//  Embed the description, rank chunks, ask the AI to pick, then verify the quote
+//  against the page text (one retry). The student sees the source's own words.
 //
-//    1. Embed the student's description as a query.
-//    2. Compare it with the stored vectors of every ready source and keep
-//       the TOP_K best chunks scoring at least MIN_SCORE.
-//    3. Ask the AI which candidate fits and for the exact quote.
-//    4. VERIFY the quote against the source's page text (quoteVerify.js). If
-//       it isn't there word for word, ask once more; if it still isn't,
-//       give up. A quote that fails verification is never returned.
-//
-//  What a student sees is the source's own words, cut from the page text at
-//  the verified position, not the AI's copy of them.
-//
-//  The two tuning knobs (TOP_K, MIN_SCORE) are here because Build Plan 7.8
-//  has you adjust them while evaluating. MIN_SCORE is the main guard against
-//  quote requests about things that are not in the source: with no chunk
-//  above it, the AI is never asked.
+//  MIN_SCORE is the main guard against requests for things not in the source.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -146,9 +131,8 @@ async function findQuote({
     const chosen = usable[pick.index];
     if (!chosen) continue;
 
-    // The chosen candidate's page first, then the other candidates' pages
-    // (the AI sometimes numbers the right passage wrongly). Whichever page
-    // the words are found on, they are found exactly.
+    // The chosen page first, then the others (the AI sometimes picks the wrong
+    // number).
     const order = [chosen, ...usable.filter(c => c !== chosen)];
     const tried = new Set();
     for (const candidate of order) {

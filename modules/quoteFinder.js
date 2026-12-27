@@ -1,21 +1,13 @@
 ///////////////////////////////////////////////////////////////////////////
 // quoteFinder.js
-//  The quote finder card (Architecture 7.10 card C, Build Plan 7.7): the
-//  student describes the quote they want, and the app finds it in their
-//  source material.
+//  Quote finder card. It shows only a verified quote or a "couldn't find" message.
 //
-//  The searching itself is quoteSearch.js. This file is the card: a text
-//  box, an optional source filter, Find Quote (and Stop while it runs), and a
-//  result that is either a VERIFIED quote with its source and page, with
-//  Copy and Show in source, or the message "Sorry, couldn't find a quote
-//  matching that description." Nothing else is ever shown as a quote.
+//  createQuoteFinderCard({ host }) returns { el, refresh }.
 //
-//  createQuoteFinderCard({ host }) returns { el, refresh() }. The host:
-//    getAllSources()      every source (any index status)
-//    getReadySources()    only the sources that can be searched
-//    getData()            { pages(id), vectors(source) }
-//    getOpenToken()       as in materialTab.js
-//    showInSource(args)   open a source in the Material tab's viewer
+//  host:
+//    getAllSources(), getReadySources()
+//    getData()          { pages(id), vectors(source) }
+//    getOpenToken(), showInSource(args)
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -26,6 +18,11 @@ import { embedTexts, pickQuote } from "./api.js";
 
 const MAX_DESCRIPTION_CHARS = 500;
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createQuoteFinderCard
+//  Inputs: { host } (see the file header)
+//  Outputs: { el, refresh }
+///////////////////////////////////////////////////////////////////////////
 function createQuoteFinderCard({ host }) {
   let running = false;
   let stopRequested = false;

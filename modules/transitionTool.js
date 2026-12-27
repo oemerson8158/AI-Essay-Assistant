@@ -1,19 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // transitionTool.js
-//  The Add Transition tool in a tab's sidebar view (Architecture 7.6).
+//  Add Transition tool. It offers an example with Copy but no Insert, so the
+//  student writes the transition.
 //
-//  Inputs: "the idea you're transitioning from" (prefilled with the last
-//  sentence of the tab), "the idea you're transitioning to" (prefilled with
-//  the first answer of the next section's outline), and a dropdown of the
-//  five methods with an info button that shows the method's definition and
-//  an example. Suggest Transition asks the worker and shows a card with the
-//  suggestion, a note on how it uses the method, and a reminder to rewrite
-//  it in the student's own voice. The card has Copy and deliberately no
-//  Insert button: the student writes the transition.
-//
-//  createTransitionTool({ prefill(), isStale() }) returns { el, refreshPrefill }.
-//  prefill() gives { from, to }. isStale() is true if the document or tab
-//  the request was for has gone.
+//  createTransitionTool({ prefill, isStale }) returns { el, refreshPrefill }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -24,6 +14,11 @@ import { suggestTransition } from "./api.js";
 
 const MAX_IDEA_CHARS = 800;
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createTransitionTool
+//  Inputs: { prefill, isStale }
+//  Outputs: { el, refreshPrefill }
+///////////////////////////////////////////////////////////////////////////
 function createTransitionTool({ prefill, isStale = () => false }) {
   let touchedFrom = false;   // the student edited the box, so don't overwrite it
   let touchedTo = false;

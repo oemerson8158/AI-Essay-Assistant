@@ -1,11 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // format-checks.js
-//  The automatic checks for Phase 9 (Build Plan 9.1 to 9.5), as a module so
-//  tests/format-check.html can show them in a browser and a script can run
-//  them anywhere with a DOM. Each check is { name, ok, detail }.
-//
-//  The sanitizer round-trip checks matter most: formatted HTML that the
-//  sanitizer would change on load would make roles drift silently.
+//  Checks for formatting, run by format-check.html or any script with a DOM. The
+//  sanitizer round-trip checks matter most: a change on load would shift roles.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

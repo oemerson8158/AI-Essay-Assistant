@@ -1,42 +1,20 @@
 ///////////////////////////////////////////////////////////////////////////
 // formatTab.js
-//  The right sidebar's Format tab (Architecture 7.8, Build Plan 9.2 and
-//  9.5): a style dropdown, the Document details form, a Format button, an
-//  Undo format button, and a summary of what changed.
-//
-//  What the buttons do:
-//    Format       finds each paragraph's role (code first; the AI only for
-//                 short ambiguous lines), applies the style, and saves a
-//                 "before-format" snapshot in the same Firestore commit, so
-//                 Undo format always has something to return to.
-//    Style menu   if the essay is already formatted, switches style on the
-//                 spot: roles are stored, so no AI is needed. If it isn't
-//                 formatted yet, it only chooses the style.
-//    Undo format  puts back the essay as it was before the last Format (or
-//                 style switch). It can be pressed again to go back further.
-//
-//  During the tabs stage everything here is disabled with a note, so a
-//  title block can never land in the wrong tab (Architecture 7.8).
-//
-//  This module decides nothing about saving. The editor screen gives it a
-//  host:
-//    getState()          { hasDoc, stage, format: { styleId, details },
-//                          html, formatted }
-//    getOpenToken()      changes when another document opens
-//    setStyle(id)        records the style on an unformatted document
-//    setDetail(id, text) records a Document details entry
-//    setEditing(bool)    false turns typing off (while the AI is asked), true turns it back on
-//    flush()             saves now; resolves to true if saved
-//    commit({ html, format })  saves the new text and format with a snapshot
-//                        and puts the text in the editor: { ok, message }
-//    undo()              { ok, message, cancelled }
-//    hasUndo()           Promise<boolean>
-//    analysisAllowed()   true if this document can use argument analysis
-//    mountAnalysis(slot) puts the Argument analysis panel into slot
-//
-//  All text goes on the page as text nodes.
+//  The Format tab: style menu, Document details, Format, and Undo format.
+//  Format saves a snapshot in the same commit so it can be undone. Disabled during
+//  the tabs stage, so a title block can't land in a tab.
 //
 //  createFormatTab({ panel, host }) returns { render, reset }.
+//
+//  host:
+//    getState()         { hasDoc, stage, format: { styleId, details }, html, formatted }
+//    getOpenToken()     changes when another document opens
+//    setStyle(id), setDetail(id, text), setEditing(bool)
+//    flush()            resolves true if saved
+//    commit({ html, format })   { ok, message }
+//    undo()             { ok, message, cancelled }
+//    hasUndo()          Promise<boolean>
+//    analysisAllowed(), mountAnalysis(slot)
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -46,6 +24,11 @@ import { FORMAT_STYLES, getRules, fieldsFor } from "./formatRules.js";
 import { prepareFormat, buildAiItems, chunkAiItems, finishFormat, formatDocument, resolveRoles } from "./formatApply.js";
 import { analyzeFormat } from "./api.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createFormatTab
+//  Inputs: { panel, host } (see the file header)
+//  Outputs: { render, reset }
+///////////////////////////////////////////////////////////////////////////
 function createFormatTab({ panel, host }) {
   let running = false;
   let stopRequested = false;
@@ -109,7 +92,7 @@ function createFormatTab({ panel, host }) {
 
   // Argument analysis, for a document still drafting (one that skipped the
   // outline). Once the essay reaches the revision stage it lives in the left
-  // sidebar instead (Architecture 7.7).
+  // sidebar instead.
   const analysisSlot = h("div", { class: "cg-card fm-card fm-analysis" });
   analysisSlot.hidden = true;
 

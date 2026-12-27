@@ -1,28 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // quoteVerify.js
-//  The check that keeps a made-up quote from ever reaching a student
-//  (Architecture 7.10 step 4, Build Plan 7.7). The AI returns a quote; this
-//  decides whether those words really appear, in order, in the source page.
-//
-//  Both the quote and the page are put through the same normalizer, which
-//  only smooths away differences a PDF or a model introduces without
-//  changing any word:
-//    - whitespace, including line breaks and non-breaking spaces, becomes
-//      one space
-//    - curly and angle quotation marks become straight ones, and the
-//      ellipsis character becomes three dots
-//    - ligatures and full-width characters are expanded (NFKC)
-//    - soft hyphens and hyphens are dropped, and a hyphen that ends a line
-//      joins the word with the next line, so "well-known", "well-" broken
-//      across a line, and "wellknown" all match
-//    - dashes (en, em, minus) become a space, so "word\u2014word" and
-//      "word \u2014 word" match
-//  Case and every letter and digit are kept exactly. A quote with a changed,
-//  added, or missing word does not match.
-//
-//  On a match, verifyQuote returns where the quote sits in the ORIGINAL page
-//  text. The app shows the page's own words (page.slice(start, end)), not the
-//  model's, so what the student sees is word-for-word from the source.
+//  Keeps made-up quotes from reaching students. Quote and page go through the same
+//  normalizer (whitespace, quote marks, ligatures, hyphenation, dashes), which
+//  never changes a letter or digit. verifyQuote returns the position in the
+//  original page text.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

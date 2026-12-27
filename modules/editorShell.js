@@ -1,51 +1,16 @@
 ///////////////////////////////////////////////////////////////////////////
 // editorShell.js
-//  The document editor screen (Architecture 6.5): the layout, and the glue
-//  that connects the pieces built in the other editor modules.
+//  The editor screen: lays out the page and connects the editor modules.
 //
-//    Top bar      Home, the inline title, the save status, Save, Export
-//                 (not built yet), and "?"
-//    Toolbar row  Bold, Italic, Underline, the Pageless / Page toggle, and
-//                 a live word count (the selection's count while text is
-//                 selected)
-//    Left sidebar starts minimized and empty; Phase 6 fills it with the
-//                 document's tabs (leftSidebar.js) and, in the revision
-//                 stage, a Return to tabs button
-//    Editor       the typing area (richText.js), in pageless or page view
-//                 (pageView.js)
-//    Right sidebar four tabs (Outline, Format, Material, Citations; the
-//                 panels are filled in Phases 6 to 9) and a "?" row
+//  At 1000 px and wider, three panes show with a draggable splitter. Narrower, the
+//  sidebars become drawers. Height follows the visual viewport so the on-screen
+//  keyboard doesn't cover the caret.
 //
-//  Layout. At 1000 px and wider all three panes show, and a draggable
-//  splitter (pointer events, so a finger works on an iPad) sets the right
-//  sidebar's width, 280 px up to 60% of the screen, remembered per device
-//  and reset by a double-click or double-tap. Below 1000 px (an iPad in
-//  portrait) the editor takes the full width and both sidebars become
-//  slide-over drawers opened from edge buttons, one at a time. The height
-//  follows the visual viewport, so the software keyboard never covers the
-//  caret.
+//  A document has three stages: "drafting" (one editor), "tabs" (one per outline
+//  section), and "revision" (merged). The merge rules are in tabsModel.js.
 //
-//  Saving is autosave.js: it is told about every change, and this module
-//  gives it the functions it needs (read the editor, save with a revision
-//  check, ask what to do about a conflict). The Home button asks "Have you
-//  saved your work?" only when something is unsaved.
-//
-//  The document opens when something emits OPEN_DOCUMENT (the Home screen).
-//  Only the id is trusted: the record is read again from Firestore. If a
-//  newer local backup exists (the tab was killed before saving), the
-//  student is asked whether to restore it.
-//
-//  Phase 6 adds the document's stages (Architecture 6.6): "drafting" (one
-//  editor), "tabs" (one editor per outline section, tabEditors.js) and
-//  "revision" (the tabs merged back into one editor). Apply to Document,
-//  Progress to Revision Stage, and Return to tabs live in the "Stages"
-//  section below; the rules they follow (building tabs, merging, checking the
-//  merge) are plain functions in tabsModel.js.
-//
-//  Later phases reach this module through editorApi at the bottom.
-//
-//  Untrusted text (the title, error messages) only enters the page through
-//  textContent or the value property.
+//  Opened by OPEN_DOCUMENT; only the id is trusted and the record is re-read.
+//  Other modules reach it through editorApi at the bottom.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -130,7 +95,7 @@ const ed = {
   wasWide: null,
   wordTimer: null,
 
-  // Phase 6: the document's stage and what goes with it
+  // The document's stage and what goes with it
   stage: "drafting",        // "drafting" | "tabs" | "revision"
   template: null,           // the document's own copy of its template
   outlineAnswers: {},       // { [sectionId]: { [fieldId]: text } }
@@ -139,13 +104,13 @@ const ed = {
   tabEditors: null,
   outline: null,            // outlineTab.js controller
   leftSidebar: null,        // leftSidebar.js controller
-  material: null,           // materialTab.js controller (Phase 7)
-  citations: null,          // citationsTab.js controller (Phase 7)
-  formatTab: null,          // formatTab.js controller (Phase 9)
-  exportMenu: null,         // exportMenu.js controller (Phase 11)
-  analysis: null,           // argumentAnalysis.js controller (Phase 10)
+  material: null,           // materialTab.js controller
+  citations: null,          // citationsTab.js controller
+  formatTab: null,          // formatTab.js controller
+  exportMenu: null,         // exportMenu.js controller
+  analysis: null,           // argumentAnalysis.js controller
   analysisToken: null,      // the open token the analysis panel was last reset for
-  highlighter: null,        // argumentHighlight.js overlay on the sheet (Phase 10)
+  highlighter: null,        // argumentHighlight.js overlay on the sheet
   format: normalizeFormat(null), // { styleId, details } saved with the document
   formatted: false,         // the essay carries roles (data-role), so a style is applied
   lastFormattedHtml: null,  // the essay as Format/Undo last left it, to tell whether it was edited since
@@ -514,16 +479,15 @@ function buildDom(root) {
   ed.outline = createOutlineTab({ panel: ui.tabPanels.outline, host: outlineHost });
   ed.leftSidebar = createLeftSidebar({ container: ui.leftContent, host: leftHost });
 
-  // Phase 7: the Material tab and the Citations tab (quote finder). Each
-  // takes over its panel, replacing the "built in a later phase" note.
+  // The Material and Citations tabs replace their panels\' placeholder text
   ui.tabPanels.material.textContent = "";
   ed.material = createMaterialTab({ panel: ui.tabPanels.material, host: materialHost });
   ed.citations = createCitationsTab({ panel: ui.tabPanels.citations, host: citationsHost });
 
-  // Phase 9: the Format tab
+  // The Format tab
   ed.formatTab = createFormatTab({ panel: ui.tabPanels.format, host: formatHost });
 
-  // Phase 11: Word and PDF export
+  // Word and PDF export
   ed.exportMenu = createExportMenu({
     button: ui.export,
     getDocument: () => (ed.docId
@@ -531,7 +495,7 @@ function buildDom(root) {
       : null)
   });
 
-  // Phase 10: argument analysis, and the highlight it draws over the essay
+  // Argument analysis, and the highlight it draws over the essay
   ed.highlighter = createHighlighter({
     sheet: ui.sheet,
     scroll: ui.scroll,
@@ -564,12 +528,6 @@ function syncModeButtons() {
   ui.modePageless.classList.toggle("view-toggle-active", !page);
 }
 
-///////////////////////////////////////////////////////////////////////////
-//  Function: applyFormat
-//  Inputs: command ("bold", "italic", or "underline")
-//  Outputs: Applies the format to the selection in the editor. The editor
-//    is given focus first if the selection isn't in it.
-///////////////////////////////////////////////////////////////////////////
 function currentRich() {
   if (ed.stage === "tabs" && ed.tabEditors) {
     const tabRich = ed.tabEditors.getRich(ed.activeTabId);
@@ -578,6 +536,12 @@ function currentRich() {
   return ed.rich;
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: applyFormat
+//  Inputs: command ("bold", "italic", or "underline")
+//  Outputs: Applies the format to the selection in the editor. The editor
+//    is given focus first if the selection isn't in it.
+///////////////////////////////////////////////////////////////////////////
 function applyFormat(command) {
   const rich = currentRich();
   if (!rich) return;
@@ -1212,7 +1176,7 @@ function loadContent(record) {
   ed.revision = Number.isInteger(record.revision) ? record.revision : 0;
   ui.title.value = ed.title;
 
-  // Stage, template, outline answers, and tabs (Phase 6). Everything read
+  // Stage, template, outline answers, and tabs. Everything read
   // from storage is checked, so a damaged record can't break the screen.
   const template = record.template ? normalizeLoadedTemplate(record.template) : null;
   ed.template = template && template.sections.length ? template : null;
@@ -1351,7 +1315,7 @@ async function openDocument(record) {
 }
 
 ///////////////////////////////////////////////////////////////////////////
-// Stages: tabs, the outline, and revision (Phase 6)
+// Stages: tabs, the outline, and revision
 ///////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1447,7 +1411,7 @@ function scheduleLeftRefresh() {
 //  Function: selectDocTab
 //  Inputs: tabId
 //  Outputs: Makes that tab the one being typed in. The document is saved
-//    first, as Architecture 7.3 asks for on a tab switch.
+//    first.
 ///////////////////////////////////////////////////////////////////////////
 function selectDocTab(tabId) {
   if (ed.stage !== "tabs" || !ed.tabs.some(t => t.id === tabId)) return;
@@ -1617,7 +1581,7 @@ function askDraftPlacement() {
 //  Function: progressToRevision
 //  Inputs: None
 //  Outputs: Promise. Moves the document from "tabs" to "revision"
-//    (Architecture 7.7):
+//   :
 //    1. save what is there; 2. ask where the Draft text goes (only if the
 //    Draft tab has text); 3. merge the tabs in order, skipping empty ones;
 //    4. check the merged text is exactly the tabs' text; 5. in ONE
@@ -1770,14 +1734,10 @@ async function returnToTabs() {
 }
 
 ///////////////////////////////////////////////////////////////////////////
-// The Format tab (Phase 9)
-//  The essay is "formatted" when its paragraphs carry roles (data-role). The
-//  look comes from editor.css, keyed by role, reading CSS custom properties
-//  that formatRules.js produces for the chosen style; this section keeps the
-//  editor element's fmt-on / fmt-<style> classes and those properties in step
-//  with the document, and does the two things that change the essay's HTML:
-//  commitFormat (apply a style, or switch style) and undoFormat. Both write a
-//  Firestore transaction, so either everything is saved or nothing is.
+//  The Format tab
+//  "Formatted" means paragraphs carry data-role; editor.css styles them using the
+//  custom properties from formatRules.js. commitFormat and undoFormat change the
+//  essay's HTML, each in one Firestore transaction.
 ///////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1954,15 +1914,14 @@ const formatHost = {
 };
 
 ///////////////////////////////////////////////////////////////////////////
-// Argument analysis (Phase 10)
-//  The panel lives in the left sidebar once the essay is in the revision
-//  stage, and in the Format tab for a document still drafting (one that
-//  skipped the outline). The highlight is an overlay on the sheet and is
-//  never part of the essay's HTML.
+//  Argument analysis
+//  The panel sits in the left sidebar (revision) or the Format tab (drafting). Its
+//  highlight is an overlay, never part of the essay.
 ///////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: analysisCategoryAllowed
+//  Inputs: None
 //  Outputs: false for personal narratives and lab reports, which have no
 //    argument to analyze; true otherwise, including a document with no
 //    template
@@ -2087,13 +2046,12 @@ function initEditor() {
   ed.wasWide = isWide();
   applyLayout();
 
-  // The document to open
   on(EVENTS.OPEN_DOCUMENT, openDocument);
 
   // Someone signed out: forget the open document (the local backup stays).
   on(EVENTS.AUTH_CHANGED, (user) => { if (!user) endSession(); });
 
-  // The page is scrolled by nothing while the editor shows
+  // The page itself doesn't scroll while the editor shows
   on(EVENTS.SCREEN_CHANGED, ({ to }) => {
     document.documentElement.classList.toggle("ed-active", to === "editor");
     if (to === "editor") onViewportChange();
@@ -2131,7 +2089,7 @@ function initEditor() {
 
 ///////////////////////////////////////////////////////////////////////////
 //  Object: editorApi
-//  What later phases use to reach the editor, without importing its
+//  What other modules use to reach the editor, without importing its
 //  insides:
 //    flush()              save now if anything is unsaved (a tab switch or
 //                         a stage change); resolves to true if saved
@@ -2139,9 +2097,9 @@ function initEditor() {
 //    getRichText()        the main editor's controller (richText.js)
 //    getDocId()
 //    expandLeftSidebar(), collapseLeftSidebar(), getLeftContent() (the
-//                         element Phase 6 fills with the tab list)
+//                         element that holds the tab list)
 //    selectTab(id), getTabPanel(id)  the right sidebar's tabs and panels
-//    getFormat()      { styleId, details } (Phase 9); isFormatted()
+//    getFormat()      { styleId, details }; isFormatted()
 ///////////////////////////////////////////////////////////////////////////
 const editorApi = {
   flush: () => (ed.autosave ? ed.autosave.flush() : Promise.resolve(true)),

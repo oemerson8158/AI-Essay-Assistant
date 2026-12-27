@@ -1,11 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // argument-checks.js
-//  The automatic checks for Phase 10's pure logic (Build Plan 10.1 to 10.5):
-//  argumentModel.js (splitting, snippet verification, merging runs, map
-//  budgeting), argumentChecks.js (the free local checks), and the snippet
-//  locating of argumentHighlight.js. Each check is { name, ok, detail }.
-//
-//  Needs a DOM (a browser, or jsdom). Nothing here calls the network.
+//  Checks for argumentModel.js, argumentChecks.js, and rangeForSnippet. Each is
+//  { name, ok, detail }. Needs a DOM; no network.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

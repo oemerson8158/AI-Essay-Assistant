@@ -1,33 +1,16 @@
 ///////////////////////////////////////////////////////////////////////////
 // formatApply.js
-//  Applies a style to the essay (Architecture 7.8, Build Plan 9.4). It takes
-//  the essay's HTML, the chosen style, and the Document details, and returns
-//  new HTML plus a plain-English summary of what changed. It never touches
-//  the page: the caller saves the result and puts it in the editor.
+//  Applies a style to the essay's HTML. It never touches the page.
 //
-//  What it does, in order:
-//    1. prepareFormat    reads the paragraphs, drops lines at the top that
-//                        only repeat the Document details, and detects roles
-//                        (formatRoles.js), listing what is still ambiguous
-//    2. (the caller asks /format/analyze about the ambiguous lines, or not)
-//    3. finishFormat     gives every paragraph its role as data-role, sets
-//                        each paragraph's tag to match (h1 to h3 and
-//                        blockquote; everything else is a p), renames the
-//                        reference-list heading to the style's own, removes
-//                        empty paragraphs, and inserts the generated header
-//                        block or title page (data-generated)
+//    1. prepareFormat  reads paragraphs, detects roles, lists ambiguous lines
+//    2. (caller asks /format/analyze about those lines)
+//    3. finishFormat   sets data-role and tags, inserts the header or title page
 //
-//  The generated blocks are marked data-generated, so formatting again
-//  replaces them instead of adding a second copy. The look of every role
-//  comes from CSS keyed by data-role (editor.css); the numbers come from
-//  formatRules.js.
+//  Generated blocks are marked data-generated, so reformatting replaces them.
 //
-//  The student's words are never changed, with three disclosed exceptions:
-//  the reference-list heading takes the style's name (Works Cited,
-//  References, Bibliography, Reference list), empty paragraphs go, and a line
-//  at the top that exactly repeats a Document details entry goes (the
-//  generated header shows it). finishFormat checks that all other text came
-//  through unchanged, and refuses to return anything if it didn't.
+//  The student's words never change, except: the reference heading takes the
+//  style's name, empty paragraphs go, and a top line repeating a Document detail
+//  is dropped. finishFormat refuses if anything else differs.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -269,10 +252,8 @@ function buildFront(rules, values, studentTitle, hasStudentTitle) {
 //      lines  what was changed, in plain English
 //      notes  things to know: kind "warn" (something is missing or looks
 //             wrong) or "info"
-//  Summary: Builds the formatted HTML and then reads it back to check that
-//    every one of the student's paragraphs is still there with the same text
-//    (apart from the reference-list heading's new name). If not, ok is false
-//    and nothing should be saved.
+//  Summary: Reads the result back to confirm no student text was lost. If ok
+//    is false, save nothing.
 ///////////////////////////////////////////////////////////////////////////
 function finishFormat(prepared, resolved) {
   const rules = getRules(prepared.styleId);
@@ -367,9 +348,7 @@ function finishFormat(prepared, resolved) {
 //    ai — roles from /format/analyze as { [blockIndex]: role }, or null
 //    fallback — decide ambiguous lines by simple rules when ai has no answer
 //  Outputs: Same as finishFormat
-//  Summary: The whole job in one call. Without ai it never needs the
-//    network, which is how switching styles restyles instantly: every
-//    paragraph already has a role, so there is nothing ambiguous.
+//  Summary: Without ai it needs no network, so style switches are instant.
 ///////////////////////////////////////////////////////////////////////////
 function formatDocument({ html, styleId, details, redetect = false, ai = null, fallback = true }) {
   const prepared = prepareFormat({ html, styleId, details, redetect });

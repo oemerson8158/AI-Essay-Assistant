@@ -1,30 +1,13 @@
 ///////////////////////////////////////////////////////////////////////////
 // materialTab.js
-//  The right sidebar's Material tab (Architecture 7.9, Build Plan 7.1, 7.4,
-//  7.6): the document's source material.
+//  Material tab: add, list, view, rename, and remove source files.
 //
-//    Add files      .txt, .pdf, and .docx, several at once. Each file is read
-//                   (extract.js), saved page by page (sourceStore.js), and
-//                   then indexed for the quote finder (indexer.js).
-//    Source list    collapsible, one row per source with a status chip
-//                   (Reading, Waiting, Indexing N%, Ready, Index failed with
-//                   Retry), Rename, and Remove. A source that arrived with a
-//                   DBQ template is marked "From template".
-//    Viewer         clicking a source opens it inside the tab, with Back.
+//  Unindexed sources are indexed when the document opens. Failed or interrupted
+//  ones wait for Retry, so a persistent problem can't loop.
 //
-//  Sources that are not indexed yet (a DBQ packet copied from a template, or
-//  a source indexed with an older model) are indexed automatically when the
-//  document opens. A source that FAILED, or whose indexing was interrupted
-//  by a closed tab, is left for the student to Retry, so a persistent problem
-//  can't loop. Reading files and indexing run one at a time, in order.
-//
-//  editorShell.js gives it a host:
-//    getOpenToken()        changes whenever another document is opened, so
-//                          work for the old document can stop
-//    onChange(sources)     called when the list of sources or their status
-//                          changes (the quote finder refreshes)
-//
-//  All file names and text are shown with textContent.
+//  host:
+//    getOpenToken()      changes when another document opens
+//    onChange(sources)   the source list or a status changed
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -46,6 +29,11 @@ import { indexSource, needsIndexing, isUsable } from "./indexer.js";
 import { createSourceData } from "./sourceData.js";
 import { createSourceViewer } from "./sourceViewer.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createMaterialTab
+//  Inputs: options including host (see the file header)
+//  Outputs: The tab controller
+///////////////////////////////////////////////////////////////////////////
 function createMaterialTab({ panel, host }) {
   let docId = null;
   let token = null;
@@ -450,9 +438,8 @@ function createMaterialTab({ panel, host }) {
 
   // ---- Loading ----
 
-  // sweep: remove half-saved sources left by a closed tab. Only done when a
-  // document is opened, never on a reload, because a reload can happen while
-  // a template's packet or an upload is still being written.
+  // Sweep half-saved sources only when opening a document. On a reload, an
+  // upload may still be in progress.
   async function load({ sweep }) {
     loading = true;
     loadError = "";

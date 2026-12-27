@@ -1,21 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // argumentHighlight.js
-//  The temporary highlight for a finding (Architecture 7.7, Build Plan
-//  10.4). Clicking a finding scrolls to its passage and marks it with an
-//  overlay drawn from the passage's client rectangles. Nothing is ever
-//  written into the essay: the overlay is a separate layer on the sheet, so
-//  it cannot be saved, copied, exported, or counted as text.
+//  Temporary highlight for a finding, drawn as an overlay so nothing is ever
+//  written into the essay (saved, copied, exported, or counted).
 //
-//  rangeForSnippet(blockEl, snippet) finds where a snippet sits inside a
-//  paragraph, as a DOM Range. The snippet was verified earlier against a
-//  normalized copy of the text (spacing, quotation marks, dashes), so this
-//  maps a match in the normalized text back to the real text nodes, across
-//  <i>, <b>, <u> and <br>.
-//
-//  createHighlighter({ sheet, scroll, getEssay, onLost }) draws it. The
-//  overlay is repositioned on scroll, window resize, and edit; if an edit
-//  removes the passage, the highlight is cleared and onLost() is called so
-//  the panel can mark the finding "text changed".
+//  rangeForSnippet maps a match in normalized text (spacing, quotes, dashes) back
+//  to a DOM Range. createHighlighter calls onLost() if an edit removes the passage.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

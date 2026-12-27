@@ -1,6 +1,6 @@
 /***************************************************************************
  * print.css
- *  PDF export (Architecture 7.11): printing shows only the essay, held in
+ *  PDF export: printing shows only the essay, held in
  *  #print-root (exporters.js). The look of each role comes from the .fmt-on
  *  rules in editor.css; this file only removes the screen's extras.
  *  Load it after base.css and editor.css.

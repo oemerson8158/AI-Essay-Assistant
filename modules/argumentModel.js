@@ -1,30 +1,15 @@
 ///////////////////////////////////////////////////////////////////////////
 // argumentModel.js
-//  The pure logic behind argument analysis (Architecture 7.7, Build Plan
-//  10.1 to 10.5). No network and no page: everything here can be tested with
-//  plain data.
+//  Pure logic for argument analysis (no network, no page):
+//    splitEssay         paragraphs analyzed, reference list, and the rest; the
+//                       same cut everywhere keeps paragraph numbers consistent
+//    findSnippet        finds a quote, ignoring spacing, quote marks, and dashes
+//    verifyFindings     removes snippets that aren't in the essay
+//    mergeRun           resolved or dismissed findings never come back
+//    fitMapsToBudget    trims maps to fit the per-minute budget
 //
-//  What lives here:
-//    splitEssay           cuts the essay into the paragraphs that are
-//                         analyzed (the argument), the reference list, and
-//                         everything else. The same cut is used for the AI
-//                         request, for checking snippets, and for finding a
-//                         passage on screen, so a paragraph number always
-//                         means the same paragraph.
-//    findSnippet          looks for a quoted snippet in the essay, ignoring
-//                         differences in spacing, quotation marks, and dashes
-//    verifyFindings       "verify before showing": a snippet that is not in
-//                         the essay is removed, and a finding that can't be
-//                         placed at all is dropped
-//    mergeRun             folds a new run into the earlier findings. A
-//                         resolved or dismissed finding can never come back,
-//                         and an open one that is no longer reported is
-//                         marked resolved
-//    fitMapsToBudget      trims the argument maps so the critique request
-//                         fits the AI's per-minute budget
-//
-//  A finding is { id, source ("ai" or "auto"), kind, title, explanation, p,
-//  snippet, questions, status ("open", "resolved", "dismissed") }.
+//  A finding: { id, source ("ai"|"auto"), kind, title, explanation, p, snippet,
+//  questions, status ("open"|"resolved"|"dismissed") }
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -32,13 +17,11 @@
 import { normalizeWithMap, stripOuterQuotes } from "./quoteVerify.js";
 import { isRefsHeading } from "./formatRoles.js";
 
-// One analysis section, and the longest essay analyzed (Architecture 8.2, 10).
+// One analysis section, and the longest essay analyzed.
 const SECTION_CHARS = 6500;
 const MAX_ESSAY_CHARS = 40000;
 
-// What one critique request can carry for the maps and for the earlier
-// findings. The worker's own budget check is the last word; these keep the
-// browser from sending what it would only refuse.
+// Browser-side limits, so it doesn't send what the worker would refuse.
 const MAX_MAP_CHARS = 9500;
 const MAX_PREVIOUS_SENT = 15;
 const PREVIOUS_SNIPPET_CHARS = 100;
@@ -91,11 +74,9 @@ function blockText(el) {
 //      all         every non-empty, non-generated block: body, then refs
 //      bodyChars   the characters in body
 //    }
-//  Summary: Blocks the app generated (data-generated: the header block or
-//    title page) and empty blocks are skipped. The reference list starts at
-//    a block with data-role "refsTitle" or, failing that, at the last lone
-//    line that reads "Works Cited", "References", "Bibliography" and the
-//    like with text before it, and runs to the end.
+//  Summary: Skips generated and empty blocks. The reference list runs from
+//    data-role "refsTitle", or else the last lone "Works Cited"-style heading,
+//    to the end.
 ///////////////////////////////////////////////////////////////////////////
 function splitEssay(container) {
   const blocks = [];
@@ -171,6 +152,7 @@ function findSnippet(essay, snippet, hintIndex = null) {
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: newFindingId
+//  Inputs: None
 //  Outputs: A random id for a finding
 ///////////////////////////////////////////////////////////////////////////
 function newFindingId() {
@@ -255,8 +237,8 @@ function jaccard(a, b) {
 //  Outputs: true if the two point at the same problem: the same snippet (or
 //    one inside the other, or three quarters of the same words), or the same kind in the
 //    same paragraph with nearly the same title, or almost the same title
-//  Summary: The model words things differently each run, so matching is by
-//    where a finding points first and by its title second.
+//  Summary: The model rewords each run, so match by location first, then
+//    title.
 ///////////////////////////////////////////////////////////////////////////
 function sameFinding(a, b) {
   const sa = normalizeForMatch(a.snippet);
@@ -382,10 +364,9 @@ const totalLength = items => items.reduce((n, item) => n + mapLength(item), 0);
 //  Function: fitMapsToBudget
 //  Inputs: items (every section's map items), maxChars (default 9,500)
 //  Outputs: { items, trimmed } or null if it can't be made to fit
-//  Summary: Tries, in order: everything; notes dropped where there is a
-//    quote; then at most two moves per paragraph; then one. The moves kept
-//    are the ones that matter most (thesis, then counterarguments, then
-//    claims). null means the essay is too complex for one analysis.
+//  Summary: Trims in steps: notes where there's a quote, then moves per
+//    paragraph (2, then 1), keeping thesis, counterarguments, and claims
+//    first. null means it still won't fit.
 ///////////////////////////////////////////////////////////////////////////
 function fitMapsToBudget(items, maxChars = MAX_MAP_CHARS) {
   if (totalLength(items) <= maxChars) return { items, trimmed: false };

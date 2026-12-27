@@ -1,21 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationGenerator.js
-//  Card A of the Citations tab (Architecture 7.10, Build Plan 8.4): paste a
-//  link (or a DOI), pick a style, and get the full citation for the Works
-//  Cited, Reference list, or Bibliography.
-//
-//  The look-up (citationLookup.js) finds the facts; the formatting is code
-//  (citationFormatters.js). Under the citation are chips that say what was
-//  not found or was only suggested by the AI, a Copy button, and Edit
-//  details, a form where every field can be corrected. If the page can't be
-//  read at all (a site that blocks programs, a PDF link), an empty form
-//  opens so the student can fill it in by hand.
-//
-//  Changing the style re-formats instantly: no new look-up, no AI.
+//  Citations tab, card A: a link or DOI becomes a full reference. Unread pages
+//  open a blank form. Changing style re-formats without a new lookup.
 //
 //  createCitationGeneratorCard({ session, host }) returns { el, reset }.
-//  host.getOpenToken() changes when another document is opened, so a
-//  look-up for the old document is dropped.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -26,6 +14,11 @@ import { chipsFor } from "./citationLookup.js";
 import { renderParts, renderChips, copyFormatted, createStyleSelect } from "./citationUi.js";
 import { createDetailsForm } from "./citationDetails.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createCitationGeneratorCard
+//  Inputs: { session, host }
+//  Outputs: { el, reset }
+///////////////////////////////////////////////////////////////////////////
 function createCitationGeneratorCard({ session, host }) {
   let entry = null;
   let running = false;

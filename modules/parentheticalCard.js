@@ -1,19 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // parentheticalCard.js
-//  Card B of the Citations tab (Architecture 7.10, Build Plan 8.5): the
-//  short, in-text form of a citation. Paste a link, choose a style, and
-//  optionally add a page or paragraph, and get
-//    MLA      (Author Page)
-//    APA      (Author, Year, p. X)
-//    Harvard  (Author, Year, p. X)
-//    Chicago  a short footnote, labeled as one, because Chicago
-//             notes-bibliography style has no parenthetical citations.
-//
-//  It uses the same look-up as the citation generator, cached per link for
-//  the session, so a link already looked up costs nothing, and any details
-//  the student corrected in the generator are used here too. It has no form
-//  of its own; the chips say what is missing, and the hint points to Edit
-//  details in the generator.
+//  Citations tab, card B: the in-text form, or a short footnote for Chicago. It
+//  shares lookups and corrections with the citation generator.
 //
 //  createParentheticalCard({ session, host }) returns { el, reset, offerLink }.
 //
@@ -25,6 +13,11 @@ import { formatInText } from "./citationFormatters.js";
 import { chipsFor } from "./citationLookup.js";
 import { renderParts, renderChips, copyFormatted, createStyleSelect } from "./citationUi.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createParentheticalCard
+//  Inputs: { session, host }
+//  Outputs: { el, reset, offerLink }
+///////////////////////////////////////////////////////////////////////////
 function createParentheticalCard({ session, host }) {
   let entry = null;
   let running = false;

@@ -1,22 +1,8 @@
 ///////////////////////////////////////////////////////////////////////////
 // pageView.js
-//  The Pageless / Page toggle (Architecture 7.2).
-//
-//    Pageless  fluid width, centered, a comfortable line length.
-//    Page      a white sheet 8.5 in wide and at least 11 in tall, 1 in
-//              padding, a soft shadow, and faint dashed guides every 11 in.
-//
-//  The guides are an approximation: real page breaks happen only in exports.
-//  If the editor pane is narrower than a sheet, the page shrinks to fit and
-//  the guides are hidden with a note, so they never show something false.
-//
-//  This module only sets classes on the scroll area and the wording of the
-//  note; editor.css draws everything. The chosen mode is remembered per
-//  device in localStorage.
-//
-//  Classes on the scroll element:
-//    ed-pageless | ed-page     the current mode
-//    is-narrow                 (page mode only) the pane is narrower than a sheet
+//  Pageless / Page toggle, remembered per device. This sets classes and editor.css
+//  draws. Page break guides are approximate and hidden when the pane is narrower
+//  than a sheet (is-narrow).
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

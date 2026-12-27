@@ -1,29 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // wizard.js
-//  The template wizard, shown in #wizard inside #wizard-screen:
-//    Screen A  (questions)  three optional questions about the writing
-//    Screen B  (theme)      choose a built-in theme; the DBQ theme also takes
-//                           an optional document packet
-//    Screen B  (custom)     "Custom Theme": build a template from the
-//                           structure of a source the student supplies
-//    working                a progress view with a Stop button
-//    problem                a failure, with the choices that make sense
-//  When the template is ready the wizard hands it to Screen C
-//  (templateEditor.js) by emitting TEMPLATE_PREVIEW and showing that screen.
+//  Template wizard: questions, then a built-in or custom theme, then Screen C.
 //
-//  The wizard's DOM is built once and kept alive. Showing a view only
-//  toggles visibility, so typed text and chosen files are still there when
-//  the student presses Back, or comes back from Screen C.
-//
-//  A "run" (personalizing, or reading a source) captures a number. Starting
-//  another run, resetting, or signing out changes the number, which makes
-//  the old run "stale": its result is ignored and it never touches the page.
-//
-//  Results of a personalization or a custom build are remembered while
-//  nothing has changed, so Back then Next costs no new AI request.
-//
-//  Untrusted text (file names, messages) only enters the page through
-//  textContent.
+//  The DOM is built once, so input survives Back. Each run has a number; a new
+//  run, reset, or sign-out makes old results stale. Results are reused while
+//  nothing changes.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -44,7 +25,6 @@ import {
 import { personalizeTemplate, cleanAnswers, hasAnyAnswer, ANSWER_MAX_CHARS } from "./personalize.js";
 import { buildCustomTemplate } from "./customTemplate.js";
 
-// The three questions, worded exactly as in the Architecture (6.3).
 const QUESTIONS = [
   { key: "about", id: "wz-about", label: "What are you writing about?" },
   {
@@ -1134,9 +1114,7 @@ function initWizard() {
 
   buildDom(root);
 
-  // Home asks for a fresh wizard.
-  // (The screen is shown before the view, because a browser won't move
-  // keyboard focus into something that is still hidden.)
+  // Shown before focusing, because hidden elements can't take focus.
   on(EVENTS.WIZARD_REQUESTED, () => {
     resetAll();
     showScreen("wizard");

@@ -1,18 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationDetails.js
-//  The "Edit details" form of the citation generator (Architecture 7.10 card
-//  A, Build Plan 8.4). Every field the formatters use can be corrected or
-//  filled in by hand, and the citation updates as the student types. Fields
-//  the student changes are recorded in entry.edited, so a chip such as
-//  "AI-suggested author" goes away once the student has taken over that
-//  field.
+//  The "Edit details" form. Changes are recorded in entry.edited, which removes
+//  the matching warning chip. Authors can be marked as organizations.
 //
-//  Authors are rows, one per author, each with Last name and First name(s)
-//  boxes and an Organization checkbox, so a group author like "World Health
-//  Organization" is never mistaken for a person's name.
-//
-//  createDetailsForm({ entry, onChange }) returns { el, rebuild }. The entry
-//  is changed in place (entry.meta), then onChange() is called.
+//  createDetailsForm({ entry, onChange }) returns { el, rebuild }. It edits
+//  entry.meta in place, then calls onChange().
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -30,6 +22,11 @@ function pad(n) {
   return String(n).padStart(2, "0");
 }
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createDetailsForm
+//  Inputs: { entry, onChange }
+//  Outputs: { el, rebuild }
+///////////////////////////////////////////////////////////////////////////
 function createDetailsForm({ entry, onChange }) {
   const uid = `cd${++formCount}`;
   const root = h("div", { class: "cd-form" });
@@ -40,7 +37,6 @@ function createDetailsForm({ entry, onChange }) {
     onChange();
   };
 
-  // One labeled field.
   function row(label, input, hint) {
     return h("div", { class: "cd-field" },
       h("label", { class: "cd-label", for: input.id, text: label }),

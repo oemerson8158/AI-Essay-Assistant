@@ -1,20 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // tabEditors.js
-//  One typing area per tab (Architecture 7.1, 7.5). Each tab gets its own
-//  contenteditable element, made by createRichText, so every tab keeps its
-//  own undo history and scroll position, and content never crosses between
-//  tabs. Only the active tab's element is visible.
+//  One editor per tab, so undo history, scroll, and content stay separate.
 //
-//  create({ container, onChange, onSelection }) returns:
-//    sync(tabs)        make an editor for each tab that lacks one (filled
-//                      from tab.html) and remove editors for tabs that are
-//                      gone
-//    show(tabId)       show that tab's editor and hide the others
-//    getRich(tabId)    the tab's richText controller, or null
-//    getHtml(tabId)    the tab's sanitized HTML ("" if empty)
-//    hasFocus()        true if any tab editor has focus
-//    setEditable(bool) turn typing on or off for every tab
-//    clear()           remove every editor
+//  create({ container, onChange, onSelection }) returns { sync, show, getRich,
+//  getHtml, hasFocus, setEditable, clear }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

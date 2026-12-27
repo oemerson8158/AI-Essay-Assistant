@@ -1,13 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // sourceData.js
-//  Reads a document's source pages and search vectors from Firestore once
-//  and remembers them in memory (Build Plan 7.5: "cache loaded vectors in
-//  memory per source"). The Material tab's viewer, the indexer's callers,
-//  and the quote finder all share one of these, so a source is read from
-//  Firestore once however many features need it.
-//
-//  Call drop(sourceId) after a source is indexed again or removed, and
-//  clear() when another document is opened.
+//  In-memory cache of source pages and vectors. Call drop(sourceId) after
+//  reindexing or removal, and clear() when another document opens.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -29,8 +23,7 @@ import { VECTORS_PER_GROUP, EMBEDDING_TAG } from "./indexer.js";
 function createSourceData({ parentKind = "document", getParentId }) {
   const pageCache = createLoaderCache(sourceId => loadSourcePages(parentKind, getParentId(), sourceId));
 
-  // The vector cache is keyed by the source's id (so one source is one
-  // entry); the loader looks up how many chunks the source has here.
+  // Vectors are cached per source id; the loader looks up its chunk count.
   const sourceInfo = new Map();
 
   const vectorCache = createLoaderCache(async (id) => {

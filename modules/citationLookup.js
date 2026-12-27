@@ -1,22 +1,11 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationLookup.js
-//  The browser's side of looking up a citation (Architecture 7.10, Build
-//  Plan 8.4, 8.5): clean the link, ask the worker, check what comes back,
-//  remember it for the session, and work out which "heads up" chips to show.
+//  Browser side of citation lookup. normalizeLookup() type and length checks every
+//  field, so a bad worker answer can't break the page.
 //
-//  Nothing from the worker is trusted. normalizeLookup() rebuilds the
-//  metadata field by field with type and length checks, so a damaged or
-//  odd answer can only produce an odd-looking citation, never break the
-//  page.
-//
-//  A lookup result is an "entry":
-//    { key, meta, status, notes, blocked, message, edited (Set) }
-//  meta is what citationFormatters.js reads; status says where each field
-//  came from ("found", "ai", "derived", "missing"); edited holds the names
-//  of fields the student changed by hand (which then count as theirs).
-//  Entries are cached per link for the session and are shared by the
-//  citation generator and the parenthetical card, so a correction made in
-//  one shows in the other.
+//  An entry is { key, meta, status, notes, blocked, message, edited (Set) }.
+//  status says where each field came from ("found", "ai", "derived", "missing").
+//  Entries are cached per link and shared by both citation cards.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -174,7 +163,6 @@ function cleanInputUrl(value) {
   return { ok: true, value: candidate };
 }
 
-// The cache key for a link: case and a trailing slash don't matter.
 function keyFor(value) {
   const typed = String(value || "").trim();
   if (/^10\.\d{4,9}\//.test(typed)) return typed.toLowerCase();
@@ -260,8 +248,7 @@ function chipsFor(entry, styleId) {
 //    getStyle(), setStyle(id), onStyleChange(fn)
 //    lastLink               the link last looked up (so the second card can
 //                           offer it)
-//  Summary: The cache holds entries for the life of the page, keyed by link,
-//    so a source is looked up once however many cards or styles use it.
+//  Summary: Entries last for the life of the page.
 ///////////////////////////////////////////////////////////////////////////
 function createCitationSession() {
   const cache = new Map();

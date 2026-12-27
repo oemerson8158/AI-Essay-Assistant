@@ -1,29 +1,11 @@
 ///////////////////////////////////////////////////////////////////////////
 // templateEditor.js
-//  Screen C: the preview for a template the wizard just made, and the editor
-//  for a saved one. It lives in #tpl-editor inside #template-editor-screen.
+//  Screen C: previews a new template or edits a saved one, on an in-memory draft.
+//  Section changes go through templateOps.js. Typing updates in place so the
+//  cursor doesn't jump.
 //
-//  The editor works on one in-memory draft:
-//    New mode   — the wizard emits TEMPLATE_PREVIEW with a draft. Back asks
-//                 the wizard to show Screen B again (WIZARD_RESUME) and
-//                 discards nothing. Save creates the template, and the
-//                 document packet too, if there is one.
-//    Edit mode  — OPEN_TEMPLATE. The record is read again from Firestore
-//                 (the list on Home may be stale), shown, and saved back.
-//
-//  Every change to the sections goes through templateOps.js. The cards are
-//  native buttons, with no drag and drop, so everything works on an iPad.
-//  Typing into a box updates the draft and the card's header in place
-//  without redrawing the list, so the cursor never jumps; only Duplicate,
-//  Remove, and Move redraw it.
-//
-//  The draft: { mode, templateId, title, themeId, category, answers,
-//    sections, changes, notice, packet ({ extracted, name } or null),
-//    hasPacket, packetInfo ({ name, pageCount, paged, charCount } or null),
-//    isCustom }
-//
-//  Untrusted text (names, prompts, file names) only ever enters the page
-//  through textContent or the value property.
+//  Draft: { mode, templateId, title, themeId, category, answers, sections,
+//  changes, notice, packet, hasPacket, packetInfo, isCustom }
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

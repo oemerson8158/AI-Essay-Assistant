@@ -1,15 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // exporters.js
-//  Word and PDF export (Architecture 7.11, Build Plan 11.1 and 11.2).
-//
-//  Both exports start from one "export model": the essay as a list of
-//  paragraphs, each with a role and its runs of text. Every number (font,
-//  spacing, indents, margins, page breaks) comes from formatRules.js, the
-//  same data the Format tab uses.
-//
-//  An essay that hasn't been formatted is exported with the chosen style's
-//  body rules, and no header block or title page is added.
-//
+//  Word and PDF export. Both use one paragraph model and the numbers in
+//  formatRules.js. Unformatted essays get the style's body rules and no header.
 //  Exporting never changes the document.
 //
 //  Oliver Emerson - 2026
@@ -223,6 +215,7 @@ let loading = null;
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: loadDocxLibrary
+//  Inputs: None
 //  Outputs: Promise of the docx library, loaded once. A failed load can be
 //    retried. Call it early (when the menu opens) so a download is quick.
 ///////////////////////////////////////////////////////////////////////////
@@ -267,8 +260,8 @@ async function exportWord({ html, styleId, title }) {
 //  Inputs: { html, styleId }
 //  Outputs: Fills #print-root with the essay, which print.css shows in place
 //    of the app. It is hidden on screen.
-//  Summary: It is deliberately not removed on "afterprint": iPad Safari can
-//    fire that before the preview has been drawn.
+//  Summary: Not removed on "afterprint": iPad Safari can fire it before the
+//    preview draws.
 ///////////////////////////////////////////////////////////////////////////
 function preparePrint({ html, styleId }) {
   let root = document.getElementById("print-root");
@@ -309,6 +302,7 @@ function preparePrint({ html, styleId }) {
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: clearPrint
+//  Inputs: None
 //  Outputs: Removes the print copy (when the document is closed)
 ///////////////////////////////////////////////////////////////////////////
 function clearPrint() {

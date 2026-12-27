@@ -1,31 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // richText.js
-//  Turns an element into the essay's typing area and keeps it well behaved:
-//    - it is a native contenteditable element, and Enter makes paragraphs
-//    - paste is always plain text (line breaks become paragraphs), so
-//      formatting from Word or Google Docs never comes in; the Format tab
-//      owns formatting (Architecture 7.1)
-//    - dropping text or files into it is refused
-//    - an emptied editor goes back to a single empty paragraph
-//    - the HTML read out of it is sanitized
+//  Makes an element the essay's typing area: plain-text paste, no drops,
+//  sanitized output. Each tab has its own, keeping its own undo history.
 //
-//  Each tab gets its own editor element made by this function (Phase 6), so
-//  every tab keeps its own undo history and scroll position.
-//
-//  The controller it returns:
-//    getHtml()        the essay as sanitized HTML ("" if empty)
-//    setHtml(html)    replaces the content (sanitized first)
-//    getText()        the essay as plain text, one line per paragraph
-//    getSelectionText()  the selected text, or "" if the selection is
-//                     outside the editor
-//    isEmpty()        true if there is no text
-//    insertText(text) inserts plain text at the caret (undoable)
-//    insertParagraphs(lines) inserts each line as its own paragraph at the
-//                     caret, or at the end if the editor has no remembered
-//                     caret (undoable); used by "Add Directly From Outline"
-//    setEditable(bool) turns typing on or off (during a stage change)
-//    hasFocus(), focus()
-//    destroy()        removes every listener it added
+//  Controller: getHtml, setHtml, getText, getSelectionText, isEmpty, insertText,
+//  insertParagraphs, setEditable, hasFocus, focus, destroy.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -126,8 +105,7 @@ function createRichText(editor, { onChange = () => {}, onSelectionChange = () =>
   });
 
   // ---- Selection ----
-  // The last caret or selection inside the editor is remembered, because
-  // tapping a button elsewhere (an iPad especially) can lose it.
+  // Remembered because tapping elsewhere (especially on iPad) can lose it.
   let lastRange = null;
   listen(document, "selectionchange", () => {
     if (selectionInside()) {

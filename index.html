@@ -13,8 +13,7 @@
 
 <body>
 
-    <!-- Loading screen: shown until Firebase says whether someone is signed
-         in, so a signed-in student never sees a flash of the login form. -->
+    <!-- Shown until Firebase reports the sign-in state -->
     <div id="loading-screen">
         <p id="loading-text" class="tool-hint">Loading…</p>
     </div>
@@ -92,10 +91,7 @@
 
     <script type="module" src="app.js" id="app-script"></script>
 
-    <!-- Startup watchdog. If the app's scripts fail to load or crash while
-         starting, say why on the loading screen instead of showing
-         "Loading…" forever (this also covers devices with no console, like
-         the iPad). It stays quiet once the app has started. -->
+    <!-- Startup watchdog: if the scripts fail to load or start, say why on the loading screen, since an iPad has no console. -->
     <script>
         (function () {
             function loadingScreenIsUp() {

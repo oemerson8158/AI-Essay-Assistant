@@ -1,23 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // help.js
-//  The "?" tutorial popup, generalized from the Reader's. Each context (Home,
-//  the template wizard, Outline, and so on) registers a title and a list of
-//  steps, and any button that carries that context's key in a data-help
-//  attribute opens the popup, anchored just below itself:
-//
-//    <button class="help-btn" data-help="home">?</button>
-//
-//  The popup shows one step at a time (numbered buttons, Back / Next) or all
-//  at once ("View all steps"). The X, Done, Escape, or a click outside closes
-//  it. It also closes when the screen changes.
-//
-//  Buttons are found by one delegated click listener, so a button added to
-//  the page later works with no setup, and a button whose context changes
-//  (like the right sidebar's, which follows the active tab) only needs its
-//  data-help attribute updated.
-//
-//  The wording lives in helpContent.js. This module registers it when
-//  it loads, so app.js only has to import it once.
+//  The "?" tutorial popup. Any button with data-help="<key>" opens that guide, via
+//  one delegated listener. Wording is in helpContent.js.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -65,7 +49,6 @@ function hasHelp(key) {
 //  Function: el
 //  Inputs: tag, className (optional), text (optional)
 //  Outputs: The new DOM element
-//  Summary: Small helper for building elements.
 ///////////////////////////////////////////////////////////////////////////
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -78,9 +61,8 @@ function el(tag, className, text) {
 //  Function: positionPopup
 //  Inputs: None
 //  Outputs: Moves and sizes the popup
-//  Summary: Places it just under the button, with its right edge lined up
-//    with the button's (the "?" buttons sit toward the right), then keeps it
-//    inside the window. Closes the popup if the button has gone or is hidden.
+//  Summary: Right-aligned under the button, kept inside the window. Closes
+//    if the button is gone.
 ///////////////////////////////////////////////////////////////////////////
 function positionPopup() {
   if (!popupEl || !anchorEl) return;
@@ -107,9 +89,7 @@ function positionPopup() {
 //  Inputs: focusNext (boolean — put keyboard focus on the Next/Done button
 //    afterwards)
 //  Outputs: Rebuilds the popup's contents from `current`
-//  Summary: Draws either the current step or the full list, plus the step
-//    buttons, view toggle, and Back / Next / Done. The buttons are rebuilt
-//    on every change, so focus is put back explicitly for keyboard users.
+//  Summary: Buttons are rebuilt each time, so keyboard focus is restored.
 ///////////////////////////////////////////////////////////////////////////
 function render(focusNext = false) {
   const guide = guides.get(current.key);
@@ -195,8 +175,7 @@ function render(focusNext = false) {
 //  Function: openHelp
 //  Inputs: key (a registered guide), anchor (the button to sit under)
 //  Outputs: Opens the popup at step 1
-//  Summary: Does nothing (and logs) for a key with no guide, so a typo in a
-//    data-help attribute is easy to spot.
+//  Summary: Logs unknown keys, so typos are easy to spot.
 ///////////////////////////////////////////////////////////////////////////
 function openHelp(key, anchor) {
   if (!guides.has(key)) {

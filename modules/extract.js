@@ -1,34 +1,16 @@
 ///////////////////////////////////////////////////////////////////////////
 // extract.js
-//  Turns an uploaded file (or pasted text) into clean text, kept page by
-//  page. It is used by the DBQ packet, the custom-template source, and the
-//  Material tab.
+//  Turns a file or pasted text into clean text, page by page:
 //
-//  Result shape (every kind of file returns the same thing):
-//    { kind: "pdf" | "docx" | "txt", name, paged, hasPageLabels,
-//      pageCount, charCount, warnings: [string],
-//      pages: [ { index, label, text } ] }
+//    { kind: "pdf"|"docx"|"txt", name, paged, hasPageLabels, pageCount,
+//      charCount, warnings, pages: [{ index, label, text }] }
 //
-//  - PDFs are paged: one entry per PDF page, index counted from 0, and
-//    label the page number printed on the page when the PDF defines page
-//    labels (for example "xii" or "214"), otherwise the position as a string.
-//  - Word and text files have no real pages, so paged is false. Their text is
-//    cut into pieces of about 3,500 characters at paragraph boundaries so the
-//    source viewer and the quote finder have something page-sized to work
-//    with. These pieces have label null: nothing should ever show them to a
-//    student as page numbers.
+//  Word and text files have no real pages, so they are cut into pieces of about
+//  3,500 characters with label null. Never show those as page numbers.
 //
-//  PDF cleanup is the AI Document Reader's, adapted to keep pages apart:
-//    1. Hyphens at line wraps ("mathe-" + "matics") are rejoined.
-//    2. Footnote-marker digits are dropped (small pure-digit items).
-//    3. Running headers, footers, and page numbers are removed.
-//    4. Drop caps split into their own run ("T he term") are merged back.
-//  Added here: reading order for two-column pages (with full-width titles),
-//  paragraphs that wrap from one column to the next, and detection of
-//  scanned PDFs. Tables and unusual layouts may still need a manual check.
-//
-//  pdf.js and mammoth are loaded from the CDN the first time they are needed,
-//  not at startup, so they cost nothing until a file is chosen.
+//  PDF cleanup rejoins hyphenated words, drops footnote digits, headers, and
+//  footers, merges drop caps, orders two-column pages, and detects scans. Tables
+//  may still need a manual check. pdf.js and mammoth load on first use.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -48,7 +30,7 @@ const LIBRARIES = {
   }
 };
 
-// Limits (Architecture section 10). File sizes are only a safety net; the
+// Limits. File sizes are only a safety net; the
 // character limit applied to the extracted text is the real gate.
 const MAX_FILE_BYTES = {
   txt: 1 * 1024 * 1024,
@@ -77,10 +59,9 @@ const LIGATURES = { "\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "f
 ///////////////////////////////////////////////////////////////////////////
 //  Class: ExtractError
 //  Fields: code, message
-//  Summary: Thrown for every problem the student can act on. message is
-//    written for a student to read. Codes: "unsupported", "too_large",
-//    "too_long", "empty", "scanned", "password", "corrupt", "library",
-//    "cancelled".
+//  Summary: For problems the student can fix; message is shown to them.
+//    Codes: "unsupported", "too_large", "too_long", "empty", "scanned",
+//    "password", "corrupt", "library", "cancelled".
 ///////////////////////////////////////////////////////////////////////////
 class ExtractError extends Error {
   constructor(code, message) {
@@ -144,8 +125,8 @@ function loadScript(url) {
 //  Function: ensureLibrary
 //  Inputs: name ("pdf" | "mammoth")
 //  Outputs: Promise<the library object> (pdfjsLib or mammoth)
-//  Summary: Loads the script on first use. A library that is already on the
-//    page (as in tests) is used as it is. A failed load can be retried.
+//  Summary: Uses a library already on the page (as in tests). Failed loads
+//    can retry.
 ///////////////////////////////////////////////////////////////////////////
 function ensureLibrary(name) {
   const lib = LIBRARIES[name];
@@ -184,8 +165,7 @@ function ensureLibrary(name) {
 //  Outputs: The text with ligatures expanded ("ﬁ" to "fi"), invisible
 //    characters and soft hyphens removed, non-breaking spaces turned into
 //    spaces, runs of spaces collapsed, and the ends trimmed
-//  Summary: Done everywhere, so a quote copied from a PDF matches what the
-//    quote finder later searches for.
+//  Summary: Applied everywhere, so PDF quotes match later searches.
 ///////////////////////////////////////////////////////////////////////////
 function cleanText(s) {
   return String(s || "")
@@ -216,10 +196,7 @@ function joinWrapped(paragraph, nextLineText) {
 //  Function: fixDropCap
 //  Inputs: text (one paragraph)
 //  Outputs: The text with a split drop cap merged ("T he" to "The")
-//  Summary: Fix 4. A capital, a space, then a lowercase letter at the start
-//    of a paragraph is almost never real English, with two exceptions: "A"
-//    and "I" are real one-letter words ("A study", "I think"), so they are
-//    left alone.
+//  Summary: Fix 4. "A" and "I" are left alone, since they are real words.
 ///////////////////////////////////////////////////////////////////////////
 function fixDropCap(text) {
   return text.replace(/^([B-HJ-Z]) ([a-z])/, "$1$2");
@@ -229,10 +206,8 @@ function fixDropCap(text) {
 //  Function: paragraphsFromPlainText
 //  Inputs: raw (the text of a .txt file or pasted text)
 //  Outputs: [string] — the paragraphs
-//  Summary: If the text has blank lines, they separate paragraphs and single
-//    line breaks inside a paragraph are treated as wrapping (so a text file
-//    hard-wrapped at 72 columns reads properly). If it has none, every line
-//    is a paragraph.
+//  Summary: With blank lines, single breaks are treated as wrapping; without
+//    any, each line is a paragraph.
 ///////////////////////////////////////////////////////////////////////////
 function paragraphsFromPlainText(raw) {
   const text = String(raw || "").replace(/\r\n?/g, "\n");
@@ -328,10 +303,9 @@ function dominantItemHeight(items) {
 //  Function: dropFootnoteMarkers
 //  Inputs: items, dominant (from dominantItemHeight)
 //  Outputs: items without footnote markers (Fix 2)
-//  Summary: A marker is a run of digits ("1", "12", "1,2", "3-5") that is
-//    superscript. Much smaller than the body text (under 80% of its height) is
-//    enough. Only slightly smaller (80% to 95%) counts when it is also raised
-//    above the text beside it, because some PDFs use a larger superscript.
+//  Summary: A marker is superscript digits ("1", "1,2", "3-5"): under 80% of
+//    body height, or 80-95% and also raised (some PDFs use large
+//    superscripts).
 ///////////////////////////////////////////////////////////////////////////
 function dropFootnoteMarkers(items, dominant) {
   if (!(dominant > 0)) return items;
@@ -387,9 +361,7 @@ function joinLineItems(items) {
 //  Function: buildLines
 //  Inputs: items (pdf.js text items from one region of a page)
 //  Outputs: [{ y, items, text }] from top to bottom
-//  Summary: Items are sorted by height, grouped into lines by shared
-//    baseline, then ordered left to right within each line. Sorting means the
-//    result doesn't depend on the order the PDF happened to store them in.
+//  Summary: Sorted by position, so the PDF's storage order doesn't matter.
 ///////////////////////////////////////////////////////////////////////////
 function buildLines(items) {
   const sorted = [...items].sort(
@@ -420,9 +392,8 @@ function buildLines(items) {
 //  Inputs: items, view (the page's [x0, y0, x1, y1])
 //  Outputs: The x position of the gap between two text columns, or null for
 //    a single-column page
-//  Summary: Looks for a vertical strip near the middle of the page that
-//    (almost) no text crosses, with real text on both sides. A few
-//    full-width lines, like a title or abstract, are tolerated.
+//  Summary: A clear vertical strip near the middle with text on both sides;
+//    a few full-width lines are tolerated.
 ///////////////////////////////////////////////////////////////////////////
 function findGutter(items, view) {
   if (items.length < 30) return null;
@@ -551,9 +522,7 @@ function pageParagraphs(items, view) {
     return { kind: flow.kind, paragraphs };
   });
 
-  // A paragraph that runs from the bottom of the left column to the top of the
-  // right column is one paragraph: the left one doesn't end a sentence and the
-  // right one starts lowercase.
+  // Joins a paragraph that continues into the right column.
   const continuesAcross = (before, after) =>
     !/[.!?\u2026:;"\u201d')\]]$/.test(before.trim()) && /^[a-z]/.test(after.trim());
 
@@ -614,10 +583,8 @@ function normalizeForRepeatDetection(text) {
 //  Inputs: pageParagraphLists ([[{ text, isEdge }, ...], ...], one list per
 //    page)
 //  Outputs: [[string, ...], ...] — each page's remaining paragraph texts
-//  Summary: Fix 3. Only edge paragraphs are candidates, so repeated body text
-//    is never removed. An edge paragraph goes if it is a bare page number, or
-//    if its normalized text (short, and not empty) also appears at the edge
-//    of at least one other page.
+//  Summary: Fix 3. Only edge paragraphs are removed: page numbers, or short
+//    text repeated on another page's edge.
 ///////////////////////////////////////////////////////////////////////////
 function removeHeadersAndFooters(pageParagraphLists) {
   const pagesSeenOn = new Map(); // normalized text -> Set of page indexes
@@ -654,9 +621,8 @@ function removeHeadersAndFooters(pageParagraphLists) {
 //  Inputs: arrayBuffer (the .pdf file's bytes), options ({ onProgress,
 //    shouldStop })
 //  Outputs: Promise<{ pages, hasPageLabels, warnings }>
-//  Summary: Reads every page, builds its paragraphs, removes headers and
-//    footers across pages, and reads printed page labels. Throws an
-//    ExtractError for a password-protected, damaged, or scanned PDF.
+//  Summary: Throws ExtractError for password-protected, damaged, or scanned
+//    PDFs.
 ///////////////////////////////////////////////////////////////////////////
 async function extractPdf(arrayBuffer, { onProgress, shouldStop } = {}) {
   const pdfjs = await ensureLibrary("pdf");
@@ -743,8 +709,6 @@ async function extractPdf(arrayBuffer, { onProgress, shouldStop } = {}) {
 //  Inputs: arrayBuffer (the .docx file's bytes)
 //  Outputs: Promise<[{ index, label, text }]> — pieces of about 3,500
 //    characters
-//  Summary: .docx has real paragraph markup, so mammoth's raw text is far more
-//    reliable than the PDF heuristics.
 ///////////////////////////////////////////////////////////////////////////
 async function extractDocx(arrayBuffer) {
   const mammothLib = await ensureLibrary("mammoth");
@@ -834,8 +798,7 @@ async function extractFile(file, { maxChars = SOURCE_MAX_CHARS, onProgress, shou
 //    SOURCE_MAX_CHARS) })
 //  Outputs: The same result shape as extractFile, with kind "txt". Throws an
 //    ExtractError for empty or over-long text.
-//  Summary: For the custom template's paste box, so pasted and uploaded
-//    material take exactly the same path from here on.
+//  Summary: Pasted text takes the same path as uploads.
 ///////////////////////////////////////////////////////////////////////////
 function extractPastedText(text, { name = "Pasted text", maxChars = SOURCE_MAX_CHARS } = {}) {
   const pages = paginateParagraphs(paragraphsFromPlainText(text));

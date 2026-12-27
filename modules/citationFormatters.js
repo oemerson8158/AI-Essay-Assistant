@@ -1,36 +1,18 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationFormatters.js
-//  Pure functions that turn citation metadata into a formatted citation in
-//  MLA 9, APA 7, Chicago (notes-bibliography, 18th ed.), or Harvard (Cite
-//  Them Right style) (Architecture 7.10, Build Plan 8.1). No AI, no network,
-//  no page: metadata in, text out. Everything a student sees as a citation
-//  comes from here, so a model can never rewrite one.
+//  Turns citation metadata into MLA 9, APA 7, Chicago 18 (notes-bibliography), or
+//  Harvard (Cite Them Right). Done entirely in code, so AI never writes a citation.
 //
-//  Metadata (see citationLookup.js for how it is made and checked):
-//    {
-//      sourceType: "web" | "news" | "journal",
-//      title, containerTitle (website, newspaper, or journal), publisher,
-//      authors: [{ first, last } | { org }],
-//      date: { year, month, day }          (numbers or "", partial is fine)
-//      accessDate: { year, month, day },
-//      volume, issue, pages, doi, url
-//    }
+//  Metadata:
+//    { sourceType: "web"|"news"|"journal", title, containerTitle, publisher,
+//      authors: [{ first, last } | { org }], date: { year, month, day },
+//      accessDate, volume, issue, pages, doi, url }
 //
-//  Two kinds of output:
-//    formatReference(meta, style)          the full entry for the Works
-//                                          Cited / Reference list / Bibliography
-//    formatInText(meta, style, { page })   the short form: a parenthetical
-//                                          citation (MLA, APA, Harvard) or a
-//                                          short footnote (Chicago)
-//  Each returns { parts: [{ text, italic }], text, html } so the screen can
-//  show italics and Copy can put both plain and rich text on the clipboard.
+//  formatReference(meta, style) and formatInText(meta, style, { page }) return
+//  { parts: [{ text, italic }], text, html }.
 //
-//  Capitalization of titles is NOT changed: a program can't tell a proper
-//  noun from a common word, so styleNotes() reminds the student to check.
-//
-//  Verified against Purdue OWL (MLA 9, APA 7, Chicago 18) and Cite Them
-//  Right (Harvard). Harvard in-text citations put a comma after the author
-//  ("Smith, 2020, p. 5"); set HARVARD_INTEXT_COMMA to false for "Smith 2020".
+//  Title capitalization is left alone, since code can't spot proper nouns. For
+//  "Smith 2020" instead of "Smith, 2020", set HARVARD_INTEXT_COMMA to false.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -86,7 +68,6 @@ function finish(parts) {
   return { parts: merged, text, html };
 }
 
-// The last character of a list of parts.
 function lastChar(parts) {
   for (let i = parts.length - 1; i >= 0; i--) {
     if (parts[i].text) return parts[i].text.slice(-1);
@@ -94,12 +75,10 @@ function lastChar(parts) {
   return "";
 }
 
-// Append a period unless the entry already ends in sentence punctuation.
 function endWithPeriod(parts) {
   return /[.!?]/.test(lastChar(parts)) ? parts : [...parts, plain(".")];
 }
 
-// Join groups of parts with a separator in between (skipping empty groups).
 function joinParts(groups, separator) {
   const out = [];
   groups.filter(g => g && g.length && g.some(p => p.text)).forEach((g, i) => {

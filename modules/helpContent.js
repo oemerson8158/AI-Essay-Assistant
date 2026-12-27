@@ -1,11 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // helpContent.js
-//  The wording of every "?" tutorial, as data. help.js registers each entry
-//  when it loads. A button opens an entry by carrying its key in a
-//  data-help attribute, for example <button data-help="home">?</button>.
-//
-//  To add a tutorial: add an entry below, then give a button the matching
-//  data-help key. To change a tutorial's wording: edit it here.
+//  Tutorial wording for help.js. To add one, add an entry here and give a button
+//  the matching data-help key.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

@@ -1,8 +1,8 @@
 /* AI Essay Assistant: the document editor (editorShell.js, pageView.js) */
 /* Oliver Emerson - 2026 */
 
-/* Colors and radii come from the tokens in base.css. Phase 9 adds the
-   formatting rules to this file (see PHASE 9 at the end): they are keyed by
+/* Colors and radii come from the tokens in base.css. The formatting
+   rules at the end of this file are keyed by
    data-role and read the --fmt-* custom properties that formatRules.js
    produces for the chosen style, so the numbers live in one place. */
 
@@ -1695,7 +1695,7 @@ html.ed-active body {
   gap: 6px;
 }
 /***************************************************************************
- * PHASE 9: FORMAT TAB
+ * FORMAT TAB
  *  An essay is "formatted" when its paragraphs carry a data-role. The editor
  *  element then has the classes fmt-on and fmt-<style> (editorShell.js) and
  *  the style's numbers as --fmt-* custom properties (formatRules.js

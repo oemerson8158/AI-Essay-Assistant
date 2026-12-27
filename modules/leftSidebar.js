@@ -1,24 +1,12 @@
 ///////////////////////////////////////////////////////////////////////////
 // leftSidebar.js
-//  The left sidebar's contents (Architecture 6.6, 7.5, 7.7). What it shows
-//  follows the document's stage:
+//  Left sidebar, by stage: empty (drafting), tab list and per-tab guidance (tabs),
+//  or Return to tabs and argument analysis (revision). Guidance is built from the
+//  student's outline, with no AI.
 //
-//    drafting   nothing yet (the document has no tabs)
-//    tabs       the tab list (icon, title, active highlight) with Progress
-//               to Revision Stage at the bottom. Selecting a tab shows that
-//               tab's view: Back, Purpose, Points to cover, Add Transition
-//               (hidden on the last tab), and Add Directly From Outline.
-//    revision   a Return to tabs button, and (Phase 10) argument analysis
-//
-//  Guidelines are built by code from what the student already typed in the
-//  outline, so they cost no AI budget. Student text enters the page only
-//  through textContent.
-//
-//  editorShell.js gives it a host:
+//  host:
 //    getDoc()        { stage, template, tabs, activeTabId, outlineAnswers }
-//    getDocId()
-//    selectTab(id)   make that tab the one being typed in
-//    getTabText(id)  the tab's plain text
+//    getDocId(), selectTab(id), getTabText(id)
 //    insertFromOutline(id, lines)
 //    progressToRevision(), returnToTabs()
 //
@@ -30,6 +18,11 @@ import { createTransitionTool } from "./transitionTool.js";
 import { categoryAllowsArgumentAnalysis } from "./defaultTemplates.js";
 import { DRAFT_ID, sectionPoints, firstAnswer, lastSentence } from "./tabsModel.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createLeftSidebar
+//  Inputs: options including host (see the file header)
+//  Outputs: The sidebar controller
+///////////////////////////////////////////////////////////////////////////
 function createLeftSidebar({ container, host }) {
   let view = "list";           // "list" or "tab" (tabs stage only)
   let busy = false;

@@ -1,26 +1,12 @@
 ///////////////////////////////////////////////////////////////////////////
 // sanitize.js
-//  The allowlist that keeps the essay's HTML safe. The editor's HTML is
-//  sanitized on paste, on load, and before save (Architecture 7.1), so
-//  nothing a student pastes, or an old or edited record holds, can run code
-//  or smuggle in formatting the Format tab doesn't control.
+//  Allowlist for essay HTML, applied on paste, load, and save.
 //
-//  Allowed elements: p, br, b, strong, i, em, u, h1 to h3, and blockquote.
-//  Allowed attributes: data-role and data-generated, on block elements only.
-//  Everything else is removed. Elements that merely wrap text (span, a,
-//  font, and so on) are unwrapped so their text stays; elements that can
-//  carry code or hidden content (script, style, iframe, svg, and so on) are
-//  removed with everything inside them.
+//  Allowed: p, br, b, strong, i, em, u, h1-h3, blockquote, and data-role /
+//  data-generated on blocks. Wrappers are unwrapped; script, style, iframe, svg
+//  and the like are removed with their contents.
 //
-//  The clean HTML is built fresh from the allowed pieces (new elements and
-//  text nodes), never by editing the parsed tree in place, so what comes out
-//  is exactly what was allowed in. Parsing uses DOMParser, which makes an
-//  inert document: scripts don't run and images don't load while it is read.
-//
-//  Block structure is normalized: loose text and inline elements are wrapped
-//  in <p>, <div> and similar become <p>, h4 to h6 become h3, and paragraphs
-//  inside a blockquote stay blockquotes. Newlines in the source are layout
-//  whitespace, not line breaks, and become spaces.
+//  Output is built from new nodes, never by editing the DOMParser tree in place.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

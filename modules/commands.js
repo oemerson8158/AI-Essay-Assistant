@@ -1,13 +1,8 @@
 ///////////////////////////////////////////////////////////////////////////
 // commands.js
-//  The only file in the app that calls document.execCommand. That function
-//  is officially deprecated, but it works in every browser and keeps the
-//  native undo stack, so the editor uses it through this one wrapper. If it
-//  is ever removed, only this file has to change (Architecture 7.1).
-//
-//  Every function here acts on the current selection, so the caller makes
-//  sure the editor has focus first. Each returns true if the browser did
-//  the thing.
+//  The only file that calls document.execCommand. It's deprecated but keeps the
+//  native undo stack. Each function acts on the current selection (focus the
+//  editor first) and returns true on success.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

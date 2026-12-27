@@ -1,19 +1,12 @@
 ///////////////////////////////////////////////////////////////////////////
 // firebase.js
-//  Initializes Firebase (Auth + Firestore) and exposes small helper
-//  functions for the rest of the app. Nothing outside this file imports
-//  from the Firebase SDK directly, so an SDK change only touches this file.
+//  Firebase Auth and Firestore helpers; the only file that imports the SDK. The
+//  project is shared with AI Document Reader, so collections are prefixed "essay".
 //
-//  The SDK is loaded from Firebase's CDN as ES modules (the project has no
-//  bundler). This app shares the AI Document Reader's Firebase project, so
-//  students keep one login; its collections are prefixed "essay" so they
-//  can't collide with the Reader's "documents" and "shares".
-//
-//  Data model (see Architecture section 5):
 //    essayTemplates/{templateId}
-//      sources/{sourceId}/pages/{n}, sources/{sourceId}/vectors/{n}
+//      sources/{sourceId}/pages/{n}, vectors/{n}
 //    essayDocuments/{docId}
-//      sources/{sourceId}/pages/{n}, sources/{sourceId}/vectors/{n}
+//      sources/{sourceId}/pages/{n}, vectors/{n}
 //      analyses/{analysisId}
 //      snapshots/{snapshotId}
 //
@@ -49,9 +42,8 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// A public client identifier, not a secret. Security comes from the
-// Firestore security rules and the Auth providers enabled in the console.
-// Same project as the Reader.
+// A public identifier, not a secret. Security rules and Auth settings protect
+// the data.
 const firebaseConfig = {
   apiKey: "AIzaSyBmXd1hBW_pMIYG2QqGvyB9SkabHuGny3Y",
   authDomain: "ai-document-reader-901ba.firebaseapp.com",
@@ -94,7 +86,6 @@ async function signInEmail(email, password) {
 //  Function: signInGoogle
 //  Inputs: None
 //  Outputs: Promise<User> — the signed-in user
-//  Summary: Signs in through a Google popup.
 ///////////////////////////////////////////////////////////////////////////
 async function signInGoogle() {
   const provider = new GoogleAuthProvider();
@@ -115,8 +106,7 @@ function signOutUser() {
 //  Function: onAuthChange
 //  Inputs: callback(user) — user is null when signed out
 //  Outputs: Returns the unsubscribe function
-//  Summary: Calls the callback once with the current auth state as soon as
-//    Firebase has worked it out, and again on every sign-in and sign-out.
+//  Summary: Fires once when auth state is known, then on every change.
 ///////////////////////////////////////////////////////////////////////////
 function onAuthChange(callback) {
   return onAuthStateChanged(auth, callback);
@@ -126,9 +116,7 @@ function onAuthChange(callback) {
 //  Function: getIdToken
 //  Inputs: forceRefresh (boolean, default false)
 //  Outputs: Promise<string> — an ID token for the signed-in user
-//  Summary: Sent to the AI worker (see api.js), which verifies it. The SDK
-//    refreshes an expired token by itself; forceRefresh is for the retry
-//    after a 401 (Phase 2).
+//  Summary: forceRefresh is for the retry after a 401.
 ///////////////////////////////////////////////////////////////////////////
 function getIdToken(forceRefresh = false) {
   const user = auth.currentUser;
@@ -137,17 +125,11 @@ function getIdToken(forceRefresh = false) {
 }
 
 ///////////////////////////////////////////////////////////////////////////
-// Shared helpers
-//  Firestore doesn't delete a document's subcollections when the document
-//  is deleted, so the delete helpers below remove them explicitly. They run
-//  BEFORE the parent is deleted, because the security rules for a
-//  subcollection look at the parent document's ownerId: once the parent is
-//  gone, the rules would refuse the subcollection deletes.
+//  Shared helpers
+//  Firestore keeps subcollections when a parent is deleted, so they are deleted
+//  first: their security rules need the parent's ownerId.
 //
-//  Every update below uses updateDoc, not setDoc with merge. A merge write
-//  combines nested maps (so a removed key in outlineAnswers would survive);
-//  updateDoc replaces each top-level field you pass, which is what saving a
-//  whole document needs.
+//  Updates use updateDoc, not a merge, so removed map keys don't survive.
 ///////////////////////////////////////////////////////////////////////////
 
 const TEMPLATES_COLLECTION = "essayTemplates";
@@ -186,9 +168,8 @@ function parentCollectionName(parentKind) {
 //  Function: withoutProtectedFields
 //  Inputs: data (an object of fields to save)
 //  Outputs: A copy without ownerId, createdAt, and revision
-//  Summary: Saves must never change who owns a record or when it was
-//    created, and revision is only changed by saveDocumentWithRevision. The
-//    security rules also forbid changing ownerId.
+//  Summary: Never changes ownerId or createdAt; revision changes only in
+//    saveDocumentWithRevision.
 ///////////////////////////////////////////////////////////////////////////
 function withoutProtectedFields(data) {
   const { ownerId, createdAt, revision, ...safe } = data || {};
@@ -243,10 +224,8 @@ async function deleteAllSources(parentKind, parentId) {
 //    ["essayDocuments", docId, "snapshots", snapshotId]
 //  Outputs: Promise — resolves when all the writes have been committed
 //    together (all succeed or none do)
-//  Summary: For the few places that must change several documents
-//    atomically, such as Progress to Revision Stage (Phase 6), which writes a
-//    snapshot and updates the document in one commit. Use serverNow() for
-//    timestamp fields. At most 500 operations.
+//  Summary: For atomic multi-document changes (500 operations at most). Use
+//    serverNow() for timestamps.
 ///////////////////////////////////////////////////////////////////////////
 async function commitBatch(operations) {
   if (!Array.isArray(operations) || operations.length === 0) return;
@@ -273,7 +252,7 @@ async function commitBatch(operations) {
 
 ///////////////////////////////////////////////////////////////////////////
 // Template helpers
-//  A template is an ordered list of outline sections (see Architecture 5).
+//  A template is an ordered list of outline sections.
 ///////////////////////////////////////////////////////////////////////////
 
 ///////////////////////////////////////////////////////////////////////////
@@ -296,7 +275,7 @@ function templateDefaults() {
 //  Inputs: ownerId (user uid), data (the template's fields: title, themeId,
 //    category, answers, sections, changes, hasPacket)
 //  Outputs: Promise<string> — the new template's id
-//  Summary: Fields not given are filled in from templateDefaults().
+//  Summary: Missing fields come from templateDefaults().
 ///////////////////////////////////////////////////////////////////////////
 async function createTemplateRecord(ownerId, data = {}) {
   const ref = await addDoc(collection(db, TEMPLATES_COLLECTION), {
@@ -313,7 +292,6 @@ async function createTemplateRecord(ownerId, data = {}) {
 //  Function: saveTemplateRecord
 //  Inputs: templateId, data (the fields to save)
 //  Outputs: Promise — resolves when saved
-//  Summary: Replaces each field given and updates updatedAt.
 ///////////////////////////////////////////////////////////////////////////
 async function saveTemplateRecord(templateId, data) {
   await updateDoc(doc(db, TEMPLATES_COLLECTION, templateId), {
@@ -326,8 +304,7 @@ async function saveTemplateRecord(templateId, data) {
 //  Function: renameTemplateRecord
 //  Inputs: templateId, title
 //  Outputs: Promise — resolves when renamed
-//  Summary: Changes only the title, leaving updatedAt alone so renaming
-//    doesn't reorder the home screen list.
+//  Summary: Leaves updatedAt alone so the home list doesn't reorder.
 ///////////////////////////////////////////////////////////////////////////
 async function renameTemplateRecord(templateId, title) {
   await updateDoc(doc(db, TEMPLATES_COLLECTION, templateId), { title });
@@ -360,8 +337,8 @@ async function getTemplateRecord(templateId) {
 //  Inputs: ownerId (user uid)
 //  Outputs: Promise<object[]> — the user's templates, most recently
 //    updated first
-//  Summary: Needs a Firestore index on (ownerId, updatedAt). The first time
-//    it runs, the console shows an error with a link that creates it.
+//  Summary: Needs an (ownerId, updatedAt) index; the first run logs a link
+//    to create it.
 ///////////////////////////////////////////////////////////////////////////
 async function listUserTemplates(ownerId) {
   const q = query(
@@ -404,8 +381,8 @@ function documentDefaults() {
 //  Function: createDocumentRecord
 //  Inputs: ownerId (user uid), data (any document fields to start with)
 //  Outputs: Promise<string> — the new document's id
-//  Summary: Fields not given are filled in from documentDefaults(). Unlike
-//    the other fields, revision always starts at 0.
+//  Summary: Missing fields come from documentDefaults(). revision always
+//    starts at 0.
 ///////////////////////////////////////////////////////////////////////////
 async function createDocumentRecord(ownerId, data = {}) {
   const ref = await addDoc(collection(db, DOCUMENTS_COLLECTION), {
@@ -423,8 +400,7 @@ async function createDocumentRecord(ownerId, data = {}) {
 //  Function: saveDocumentRecord
 //  Inputs: docId, data (the fields to save)
 //  Outputs: Promise — resolves when saved
-//  Summary: A plain save that does NOT check or change revision. Use it for
-//    changes that can't conflict. Saving the essay itself goes through
+//  Summary: Doesn't check revision. The essay itself is saved with
 //    saveDocumentWithRevision.
 ///////////////////////////////////////////////////////////////////////////
 async function saveDocumentRecord(docId, data) {
@@ -441,10 +417,8 @@ async function saveDocumentRecord(docId, data) {
 //  Outputs: Promise<number> — the new revision. Rejects with
 //    error.code === "revision-conflict" (and error.currentRevision) if
 //    another device saved in between, or "not-found" if the document is gone.
-//  Summary: Runs in a transaction, so the check and the write can't be
-//    separated by another device's save. Phase 5's conflict dialog builds on
-//    this. A transaction needs a connection; when offline it rejects, and
-//    the autosave module keeps the local backup.
+//  Summary: A transaction, so another device can't save between check and
+//    write. It rejects when offline; autosave keeps the local backup.
 ///////////////////////////////////////////////////////////////////////////
 async function saveDocumentWithRevision(docId, expectedRevision, data) {
   const ref = doc(db, DOCUMENTS_COLLECTION, docId);
@@ -488,9 +462,8 @@ async function saveDocumentWithRevision(docId, expectedRevision, data) {
 //  Outputs: Promise<number> — the new revision. Rejects with
 //    error.code "revision-conflict" or "not-found", as
 //    saveDocumentWithRevision does.
-//  Summary: Progress to Revision Stage and Return to tabs (Phase 6). One
-//    transaction checks the revision, writes the snapshot, and updates the
-//    document, so either all of it happens or none of it does.
+//  Summary: Revision check, snapshot, and update happen together or not at
+//    all.
 ///////////////////////////////////////////////////////////////////////////
 async function commitStageChange(docId, expectedRevision, { snapshot = null, fields, deleteSnapshotId = null }) {
   const ref = doc(db, DOCUMENTS_COLLECTION, docId);
@@ -529,9 +502,8 @@ async function commitStageChange(docId, expectedRevision, { snapshot = null, fie
 //  Function: renameDocumentRecord
 //  Inputs: docId, title
 //  Outputs: Promise — resolves when renamed
-//  Summary: Changes only the title, leaving updatedAt and revision alone, so
-//    renaming from the home screen doesn't reorder the list or cause a
-//    conflict on another device.
+//  Summary: Leaves updatedAt and revision alone, so no reorder or false
+//    conflict.
 ///////////////////////////////////////////////////////////////////////////
 async function renameDocumentRecord(docId, title) {
   await updateDoc(doc(db, DOCUMENTS_COLLECTION, docId), { title });
@@ -607,7 +579,6 @@ async function createSourceRecord(parentKind, parentId, data) {
 //  Function: updateSourceRecord
 //  Inputs: parentKind, parentId, sourceId, data (the fields to change)
 //  Outputs: Promise — resolves when saved
-//  Summary: Used for renaming, indexStatus changes, and so on.
 ///////////////////////////////////////////////////////////////////////////
 async function updateSourceRecord(parentKind, parentId, sourceId, data) {
   await updateDoc(
@@ -662,9 +633,8 @@ async function deleteSourceRecord(parentKind, parentId, sourceId) {
 //    "vectors"), n (the group number, from 0), payload (for pages, { pages };
 //    for vectors, { items })
 //  Outputs: Promise — resolves when saved
-//  Summary: Writes one group document. Group ids are the number as a
-//    string, and the number is also stored as a field, so readers sort by
-//    the field ("10" would otherwise sort before "2").
+//  Summary: The group number is also a field, because string ids sort "10"
+//    before "2".
 ///////////////////////////////////////////////////////////////////////////
 async function saveSourceGroup(parentKind, parentId, sourceId, subcollection, n, payload) {
   if (subcollection !== "pages" && subcollection !== "vectors") {
@@ -716,8 +686,7 @@ async function createSnapshotRecord(docId, data) {
 //  Inputs: docId, kind ("before-revision" | "before-format")
 //  Outputs: Promise<object | null> — the newest snapshot of that kind,
 //    { id, ...fields }, or null if there is none
-//  Summary: Reads the 20 newest snapshots and picks the kind in code, which
-//    avoids needing another Firestore index.
+//  Summary: Filters the 20 newest in code to avoid another index.
 ///////////////////////////////////////////////////////////////////////////
 async function getLatestSnapshot(docId, kind) {
   const q = query(

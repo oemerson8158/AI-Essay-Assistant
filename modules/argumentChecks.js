@@ -1,29 +1,15 @@
 ///////////////////////////////////////////////////////////////////////////
 // argumentChecks.js
-//  The free local checks that sit beside argument analysis (Architecture
-//  7.7, Build Plan 10.3). They cost no AI budget, run instantly on the
-//  essay's own text, and are labeled "Automatic check" in the panel:
+//  Free local checks shown beside argument analysis: citation style mismatch,
+//  quotations without citations, citations and references that don't match, a
+//  missing reference heading, and formatting not yet applied.
 //
-//    1. in-text citation style versus the selected style ("these look like
-//       MLA, but APA is selected")
-//    2. quotations with no citation nearby
-//    3. authors cited in the text but missing from the reference list, and
-//       reference entries never cited in the text
-//    4. a missing reference-list heading
-//    5. formatting that hasn't been applied yet
+//  They are deliberately conservative and always quote real essay text. In-text
+//  checks are skipped for Chicago, which uses footnotes.
 //
-//  The checks are deliberately conservative: each one only speaks when the
-//  evidence is plain, and each finding quotes text that really is in the
-//  essay. They look at citations, not at whether a source is any good, and
-//  Chicago (notes-bibliography) is treated as a footnote style, which the
-//  editor doesn't support yet, so the in-text checks stand down for it.
-//
-//  runLocalChecks(essay, { styleId, formatted }) takes the result of
-//  splitEssay (argumentModel.js) and returns findings:
-//    { id, source: "auto", kind ("citation" or "format"), level ("warn" or
-//      "info"), title, explanation, snippet, p, questions: [], action? }
-//  An id is stable for the same problem, so dismissing a check stays
-//  dismissed.
+//  runLocalChecks(essay, { styleId, formatted }) takes splitEssay's result and
+//  returns { id, source: "auto", kind, level, title, explanation, snippet, p,
+//  questions, action? }. An id is stable, so dismissed checks stay dismissed.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

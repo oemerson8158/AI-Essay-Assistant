@@ -1,19 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // home.js
-//  The home screen: a Templates / Documents toggle, the student's list for
-//  the chosen view, and a three-dot menu on each row (Rename, Make a copy,
-//  Delete, plus Edit for templates). The row, menu, and inline-rename code is
-//  adapted from the AI Document Reader's home screen.
+//  Home screen: Templates and Documents lists with a row menu. VIEWS describes how
+//  the two differ.
 //
-//  The two views share one set of functions. VIEWS (below) describes how
-//  each one differs: which Firestore helpers to call, what a row's second
-//  line says, and what a copy contains.
-//
-//  This module doesn't open the editors. Clicking a row (or Edit, or a new
-//  document) emits OPEN_DOCUMENT or OPEN_TEMPLATE on the event bus, and
-//  whichever module handles that screen listens (templateEditor.js for
-//  templates; editorShell.js for documents). Create Template
-//  emits WIZARD_REQUESTED, which wizard.js answers.
+//  It doesn't open editors itself; it emits OPEN_DOCUMENT, OPEN_TEMPLATE, or
+//  WIZARD_REQUESTED.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -80,9 +71,6 @@ function editedText(record) {
 //  afterCreate(fresh, newId) — optional: runs after a copy's record exists, to
 //  copy what is stored beside it (sources). If it throws, the half-made copy
 //  is deleted.
-//
-//  A template's DBQ packet is copied by afterCreate. A document's sources
-//  (and their vectors) will be copied the same way in Phase 7.
 ///////////////////////////////////////////////////////////////////////////
 
 const VIEWS = {
@@ -139,7 +127,7 @@ const VIEWS = {
       tabs: record.tabs || [],
       format: record.format || undefined
     }),
-    afterCreate: async () => {}, // Phase 7 copies a document's sources here
+    afterCreate: async () => {},
     deleteNote: ""
   }
 };
@@ -157,6 +145,8 @@ const $ = id => document.getElementById(id);
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: readSavedView / saveView
+//  Inputs: None
+//  Outputs: The saved view name, or the default
 //  Summary: The chosen view is remembered per device. Storage can be
 //    blocked (private browsing), so both are wrapped in try/catch.
 ///////////////////////////////////////////////////////////////////////////
@@ -231,10 +221,8 @@ function showView(name) {
 //  Inputs: name
 //  Outputs: Fetches that view's list from Firestore and shows it if it is
 //    still the view on screen
-//  Summary: Ignores the answer if a newer request has started, or the
-//    student signed out or changed, while it was loading. A missing
-//    Firestore index (the first time each list runs) gets a plain
-//    explanation instead of a generic failure.
+//  Summary: Drops stale answers. A missing Firestore index gets a plain
+//    explanation.
 ///////////////////////////////////////////////////////////////////////////
 async function loadList(name) {
   const user = state.currentUser;
@@ -443,8 +431,8 @@ function openMenu(anchor, name, record, itemEl, titleEl) {
 //  Inputs: name (view), record, titleEl (the row's title element)
 //  Outputs: Replaces the title with a text box; Enter or clicking away
 //    saves the new name, Escape cancels
-//  Summary: Reverts the title if saving to Firestore fails. Renaming does
-//    not change the "Edited" time or reorder the list.
+//  Summary: A failed save restores the old title. Renaming doesn't change
+//    the edit time.
 ///////////////////////////////////////////////////////////////////////////
 function startRename(name, record, titleEl) {
   const view = VIEWS[name];
@@ -506,10 +494,8 @@ function startRename(name, record, titleEl) {
 //  Inputs: name (view), record
 //  Outputs: Creates a new record in the student's account titled
 //    "Copy of <title>" and reloads the list
-//  Summary: Copies the last saved version, read fresh from Firestore rather
-//    than from the list on screen. Then the view's afterCreate hook copies
-//    what is stored beside the record (a template's packet). If that fails,
-//    the half-made copy is deleted, so no broken copy is left in the list.
+//  Summary: Copies from Firestore, then runs afterCreate. If that fails, the
+//    partial copy is deleted.
 ///////////////////////////////////////////////////////////////////////////
 async function makeCopy(name, record) {
   const view = VIEWS[name];
@@ -615,8 +601,7 @@ function handleCreate() {
 //  Function: createDocument
 //  Inputs: None
 //  Outputs: Makes an empty document record and opens it
-//  Summary: The list is marked stale so the new document appears when the
-//    student comes back to Home.
+//  Summary: Marks the list stale so it shows on return.
 ///////////////////////////////////////////////////////////////////////////
 async function createDocument() {
   const user = state.currentUser;
@@ -654,7 +639,6 @@ async function createDocument() {
 //  Outputs: Shows who is signed in and fetches the chosen view's list. A
 //    view that is given becomes the current view (and is remembered);
 //    otherwise the current view stays.
-//  Summary: Called each time Home is shown, so the lists are fresh.
 ///////////////////////////////////////////////////////////////////////////
 function loadHome(view) {
   const user = state.currentUser;
@@ -678,8 +662,7 @@ function loadHome(view) {
 //  Inputs: None
 //  Outputs: Forgets everything shown, closes any menu or dialog, and makes
 //    any list still loading ignore its answer
-//  Summary: Runs on sign-out, so the next person on a shared iPad never sees
-//    the previous student's titles.
+//  Summary: So the next person on a shared iPad never sees these titles.
 ///////////////////////////////////////////////////////////////////////////
 function clearHome() {
   cache.templates = null;

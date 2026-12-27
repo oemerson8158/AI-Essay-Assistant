@@ -1,27 +1,13 @@
 ///////////////////////////////////////////////////////////////////////////
 // formatRules.js
-//  The four formatting styles as data (Architecture 7.8, Build Plan 9.1).
+//  The four styles as data, shared by the editor CSS and the exporters so screen
+//  and file can't drift apart.
 //
-//  This file is the one place the numbers live: fonts, sizes, line spacing,
-//  indents, how headings look, what the title page holds, what the reference
-//  list is called. The Format tab feeds them to the editor's CSS as custom
-//  properties (styleVars below), and the Word export in Phase 11 reads the
-//  same data, so the screen and the exported file cannot drift apart.
+//  lineSpacing is a multiple of single spacing, *In is inches, *Pt is points.
+//  CSS line-height is lineSpacing * FONT_LINE_FACTOR.
 //
-//  Units match Word's own so the exporter needs no conversion:
-//    lineSpacing        a multiple of single spacing (2 = Word's "Double")
-//    *In                inches
-//    *Pt                points
-//  On screen, Word's "single" for Times New Roman is 1.15 times the font
-//  size, so CSS line-height is lineSpacing * FONT_LINE_FACTOR.
-//
-//  Checked against the Purdue OWL pages for MLA 9 (general format and Works
-//  Cited), APA 7 (general format, student title page, reference list) and
-//  Chicago/Turabian student papers. Harvard has no single authority, so its
-//  numbers are a best-guess default (Architecture 12, item 5) and are easy to
-//  change here.
-//
-//  No imports and no DOM: safe to load from a test page or the exporter.
+//  MLA, APA, and Chicago were checked against Purdue OWL. Harvard has no single
+//  authority, so its values are a default. No imports, no DOM.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -41,8 +27,7 @@ const FORMAT_STYLES = Object.freeze([
 const CONTENT_ROLES = Object.freeze(["title", "h1", "h2", "h3", "body", "blockquote", "refsTitle", "refEntry"]);
 const GENERATED_ROLES = Object.freeze(["hdrline", "tptitle", "tpline", "tpend", "title"]);
 
-// The Document details form: every field the data model keeps (Architecture
-// 5, format.details). `max` caps the stored text.
+// The Document details form: every field the data model keeps (format.details). `max` caps the stored text.
 const DETAIL_FIELDS = Object.freeze({
   title: { label: "Paper title", max: 200 },
   studentName: { label: "Your name", max: 100 },

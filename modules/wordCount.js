@@ -1,9 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////
 // wordCount.js
-//  Counts words the way Microsoft Word does: a word is a run of characters
-//  between spaces, and a run with no letter or digit in it (a lone dash or
-//  quotation mark) doesn't count. So "well-known" is one word, and so are
-//  "don't" and "3.5".
+//  Counts words like Word: a run between spaces counts if it has a letter or digit.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

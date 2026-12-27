@@ -1,14 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationUi.js
-//  Small pieces the two citation cards share: drawing a formatted citation
-//  (with its italics), the "heads up" chips, a style dropdown that stays in
-//  step across cards, and Copy, which puts the citation on the clipboard as
-//  both rich text (so italics survive a paste into Word or Google Docs) and
-//  plain text.
+//  Pieces shared by the citation cards: rendering, warning chips, the synced style
+//  menu, and Copy (rich and plain text).
 //
-//  All text goes on the page as text nodes. The only HTML ever made is the
-//  copy that goes on the clipboard, and formatReference/formatInText escape
-//  every character of it.
+//  The only HTML built is the clipboard copy, and the formatters escape it.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

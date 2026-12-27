@@ -1,34 +1,14 @@
 ///////////////////////////////////////////////////////////////////////////
 // sourceStore.js
-//  Saves, reads, copies, and deletes sources: the extracted text of an
-//  uploaded file, kept page by page. A source belongs to either a template (a
-//  DBQ packet) or a document (the Material tab), with the same shape in both:
+//  Stores source text for a template or document:
 //
-//    {parent}/sources/{sourceId}            metadata (see below)
-//    {parent}/sources/{sourceId}/pages/{n}  { n, pages: [ { index, label, text } ] }
-//    {parent}/sources/{sourceId}/vectors/{n}  { n, items: [...] }  (Phase 7)
+//    {parent}/sources/{sourceId}              metadata
+//    {parent}/sources/{sourceId}/pages/{n}    { n, pages }
+//    {parent}/sources/{sourceId}/vectors/{n}  { n, items }
 //
-//  parentKind is "template" or "document", and parentId is that record's id.
-//
-//  Page text is grouped so each Firestore document stays well under its 1 MB
-//  limit (about 200,000 characters, and also capped by bytes, since
-//  non-English text takes more bytes per character).
-//
-//  Source metadata:
-//    name, kind ("pdf" | "docx" | "txt" | "packet"), fileKind (the file's own
-//    type), pageCount, charCount, paged, hasPageLabels, groupCount,
-//    saveStatus ("saving" | "saved"), indexStatus ("pending" | "indexing" |
-//    "ready" | "failed"), embeddingModel, chunkCount, fromTemplate.
-//
-//  A source is created with saveStatus "saving" and flipped to "saved" only
-//  after every page group has been written. If anything fails along the way,
-//  the partial source is deleted, so a half-written source never shows up.
-//  Anything left "saving" by a closed tab can be swept away with
-//  removeIncompleteSources().
-//
-//  Vectors are not copied from a template to a document: the quote finder's
-//  index is built in the document (Phase 7). When one document is copied to
-//  another, a source that is already indexed can bring its vectors along.
+//  Page groups stay under Firestore's 1 MB limit. A source is "saving" until every
+//  group is written, so partial sources never show; removeIncompleteSources()
+//  sweeps leftovers. Vectors aren't copied from templates.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -48,7 +28,7 @@ const GROUP_MAX_BYTES = 700000;   // and never more than this many bytes of text
 const PAGE_OVERHEAD_BYTES = 64;   // room for each page's index and label
 const MAX_SINGLE_PAGE_BYTES = 900000;
 
-// Architecture section 10: 200,000 characters per source (see extract.js) and
+// Limits: 200,000 characters per source (see extract.js) and
 // 500,000 per document.
 const DOCUMENT_SOURCE_MAX_CHARS = 500000;
 

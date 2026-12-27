@@ -1,22 +1,19 @@
 ///////////////////////////////////////////////////////////////////////////
 // api.js
-//  The one place the app calls the AI worker from. Every request carries the
-//  signed-in user's Firebase ID token, which the worker verifies, and passes
-//  through ensureAiNotice() first.
+//  The only place the app calls the AI worker. Requests carry the user's Firebase
+//  ID token and pass through ensureAiNotice() first.
 //
-//  The AI has a per-minute token limit, so features that send a long text cut
-//  it into sections (splitIntoSections) and send them one request at a time
-//  through a shared queue (requestWithRetry), waiting out the limit between
-//  them. Both are ported from the AI Document Reader's worker-sections.js.
+//  The AI has a per-minute token limit, so long texts are cut into sections
+//  (splitIntoSections) and sent one at a time through a shared queue
+//  (requestWithRetry) that waits out the limit.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
 
 import { getIdToken } from "./firebase.js";
 
-// The essay assistant's own worker (not the Reader's). The first part is the
-// worker's name and the last part is your Cloudflare account's workers.dev
-// subdomain, shown on the worker's page in the dashboard. Check this matches.
+// This app's worker: <worker name>.<your workers.dev subdomain>. Check it
+// matches the Cloudflare dashboard.
 const WORKER_BASE_URL = "https://essay-assistant-worker.oemerson8158.workers.dev";
 
 const REQUEST_TIMEOUT_MS = 90000;   // a request with no answer by now is given up on
@@ -28,12 +25,9 @@ const MAX_RATE_LIMIT_WAITS = 6;     // rate-limit waits one section allows befor
 //  Function: ensureAiNotice
 //  Inputs: None
 //  Outputs: Promise<boolean> — true if the AI call may go ahead
-//  Summary: The hook for a future consent notice (see Architecture 9). Every
-//    AI call passes through here, so a notice can be added in this one place
-//    without touching any feature. In v1 it does nothing and always allows
-//    the call. A real version would show a dialog the first time and
-//    remember the answer (users/{uid}.aiNoticeAcceptedAt), resolving false if
-//    the student declines.
+//  Summary: Hook for a future consent notice, since every AI call passes
+//    through here. For now it always allows the call. A real version would ask
+//    once, store users/{uid}.aiNoticeAcceptedAt, and resolve false on decline.
 ///////////////////////////////////////////////////////////////////////////
 async function ensureAiNotice() {
   return true;
@@ -47,9 +41,8 @@ async function ensureAiNotice() {
 //  Function: postOnce
 //  Inputs: path (worker route), body (JSON-serializable), token (or null)
 //  Outputs: Promise<Response> — the raw fetch response
-//  Summary: One POST with an Authorization header if there is a token. Gives
-//    up (the fetch rejects with an AbortError) after REQUEST_TIMEOUT_MS, so a
-//    stuck request can't block the queue forever.
+//  Summary: Aborts after REQUEST_TIMEOUT_MS so a stuck request can't block
+//    the queue.
 ///////////////////////////////////////////////////////////////////////////
 async function postOnce(path, body, token) {
   const headers = { "Content-Type": "application/json" };
@@ -76,12 +69,9 @@ async function postOnce(path, body, token) {
 //    (JSON-serializable)
 //  Outputs: Promise<Response> — the raw fetch response. Rejects with
 //    error.code === "ai-notice-declined" if ensureAiNotice() said no.
-//  Summary: POSTs the body as JSON with the student's ID token. If the worker
-//    answers 401 (the token may have expired while the tab sat open), gets a
-//    freshly refreshed token and sends the request once more. If that also
-//    fails, the 401 is returned and the caller shows the worker's message,
-//    which asks the student to sign in again. If no token can be had at all,
-//    the request is still sent so the worker can say so.
+//  Summary: On a 401 (token expired while the tab sat open), retries once
+//    with a fresh token. With no token it still sends, so the worker can
+//    explain.
 ///////////////////////////////////////////////////////////////////////////
 async function workerFetch(path, body) {
   if (!(await ensureAiNotice())) {
@@ -120,8 +110,7 @@ async function workerFetch(path, body) {
 //  Inputs: items (the pieces of text to split, each with .text), maxChars
 //    (the most text one request can carry)
 //  Outputs: [{ startIndex, paragraphs: [text, ...], chars }]
-//  Summary: Cuts the text into as few, evenly-sized sections as the limit
-//    allows, so a long text doesn't end with a tiny last section that still
+//  Summary: Sections are evenly sized, to avoid a tiny last one that still
 //    costs a full wait. Items are never split.
 ///////////////////////////////////////////////////////////////////////////
 function splitIntoSections(items, maxChars) {
@@ -160,7 +149,6 @@ function splitIntoSections(items, maxChars) {
 //  Inputs: seconds, buildText(remaining) -> status string, shouldStop(),
 //    setStatus(text)
 //  Outputs: Promise<boolean> — false if the student stopped the wait
-//  Summary: Waits one second at a time, updating the status line each tick.
 ///////////////////////////////////////////////////////////////////////////
 async function waitWithCountdown(seconds, buildText, shouldStop, setStatus) {
   for (let remaining = Math.ceil(seconds); remaining > 0; remaining--) {
@@ -188,8 +176,8 @@ async function waitWithCountdown(seconds, buildText, shouldStop, setStatus) {
 //    { cancelled: true }                           — stopped, or no longer wanted
 //    { ok: false, tooLong: true, message? }        — too big to send at all
 //    { ok: false, message, retryAfterSeconds? }    — failed; message is fit to show
-//  Summary: Sends one request. If the AI reports its per-minute limit, waits
-//    the time it asks for (with a countdown) and tries again.
+//  Summary: On the per-minute limit, waits as long as asked (with a
+//    countdown) and retries.
 ///////////////////////////////////////////////////////////////////////////
 async function sendWithRetry({
   path,
@@ -261,9 +249,7 @@ async function sendWithRetry({
 
     console.error(`${path}: worker error:`, data.error || data);
 
-    // The caller skips a too-big section rather than failing the whole run.
-    // The worker's message says how long the text was and what to try, which
-    // single-request callers show to the student.
+    // A too-big section is skipped instead of failing the run.
     if (data.error === "too_long") {
       return { ok: false, tooLong: true, message: typeof data.message === "string" ? data.message : undefined };
     }
@@ -280,11 +266,9 @@ async function sendWithRetry({
 }
 
 ///////////////////////////////////////////////////////////////////////////
-// Request queue
-//  All AI features share one per-minute AI budget, so running two at once
-//  would make them rate-limit each other. Every request goes through this
-//  queue and is sent only after the one before it finishes. Stop (or opening
-//  another document) still works while a request waits.
+//  Request queue
+//  All AI features share one per-minute budget, so requests run one at a time.
+//  Stop (or opening another document) still works while one waits.
 ///////////////////////////////////////////////////////////////////////////
 
 let queueTail = Promise.resolve();
@@ -295,7 +279,6 @@ let activeRequests = 0; // running + waiting
 //  Inputs: previous (promise for the request ahead), shouldStop()
 //  Outputs: Promise<boolean> — true when it's this request's turn, false if
 //    stopped while waiting
-//  Summary: Resolves when the request ahead finishes, or earlier if stopped.
 ///////////////////////////////////////////////////////////////////////////
 function waitForTurn(previous, shouldStop) {
   return new Promise(resolve => {
@@ -315,8 +298,6 @@ function waitForTurn(previous, shouldStop) {
 //  Function: requestWithRetry
 //  Inputs: options — same as sendWithRetry
 //  Outputs: Same as sendWithRetry
-//  Summary: Queues the request behind any others, then sends it. This is
-//    the function the features call.
 ///////////////////////////////////////////////////////////////////////////
 async function requestWithRetry(options) {
   const opts = {
@@ -361,9 +342,6 @@ async function requestWithRetry(options) {
 //    { ok: true, suggestion, explanation }
 //    { ok: false, message }       — message is fit to show the student
 //    { ok: false, cancelled: true }
-//  Summary: Asks the worker's /transition/suggest route for an example
-//    transition. The Phase 6 Transition Helper uses this; until then it is
-//    handy for testing from the browser console.
 ///////////////////////////////////////////////////////////////////////////
 async function suggestTransition({ fromIdea, toIdea, methodId, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
@@ -396,11 +374,9 @@ async function suggestTransition({ fromIdea, toIdea, methodId, setStatus = () =>
 //    { ok: true, vectors: [base64], model }   — one vector per text, in order
 //    { ok: false, message }                   — fit to show the student
 //    { ok: false, cancelled: true }
-//  Summary: Asks /embed (Workers AI) for vectors. These calls do NOT go
-//    through the shared AI queue: embeddings use Workers AI, not the
-//    per-minute Groq budget, so indexing a source never makes a quote search
-//    or an analysis wait. (A rate-limit reply is still waited out.) The
-//    caller decides how many run at once; the indexer uses two.
+//  Summary: Skips the shared queue: embeddings use Workers AI, not the Groq
+//    budget. Rate limits are still waited out, and the caller sets
+//    concurrency.
 ///////////////////////////////////////////////////////////////////////////
 async function embedTexts({ texts, kind, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await sendWithRetry({
@@ -434,9 +410,7 @@ async function embedTexts({ texts, kind, setStatus = () => {}, isStale = () => f
 //    { ok: true, found: false }               — the AI says nothing fits
 //    { ok: false, message }
 //    { ok: false, cancelled: true }
-//  Summary: Asks /quote/pick which candidate best fits the description and
-//    for the quote. The answer is NOT trusted: quoteSearch.js verifies the
-//    quote against the source before anything is shown.
+//  Summary: The answer isn't trusted; quoteSearch.js verifies the quote.
 ///////////////////////////////////////////////////////////////////////////
 async function pickQuote({ description, candidates, retry = false, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
@@ -470,8 +444,7 @@ async function pickQuote({ description, candidates, retry = false, setStatus = (
 //                                normalizeLookup in citationLookup.js)
 //    { ok: false, message }      fit to show the student
 //    { ok: false, cancelled: true }
-//  Summary: Asks /cite/lookup for a source's citation facts. It goes through
-//    the shared AI queue because the worker may use the AI to fill gaps.
+//  Summary: Queued because the worker may use the AI to fill gaps.
 ///////////////////////////////////////////////////////////////////////////
 async function lookupCitationRequest({ url, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
@@ -501,9 +474,7 @@ async function lookupCitationRequest({ url, setStatus = () => {}, isStale = () =
 //    { ok: true, roles }          roles is { [paragraphIndex]: role }
 //    { ok: false, message }       fit to show the student
 //    { ok: false, cancelled: true }
-//  Summary: Asks /format/analyze which of the short ambiguous lines are the
-//    title, headings, or body text. The roles are checked again in
-//    formatRoles.js before they are used.
+//  Summary: formatRoles.js checks the roles again.
 ///////////////////////////////////////////////////////////////////////////
 async function analyzeFormat({ style, items, setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
@@ -540,8 +511,8 @@ async function analyzeFormat({ style, items, setStatus = () => {}, isStale = () 
 //    { ok: true, items }          items is [{ p, kind, quote, note, cited }]
 //    { ok: false, message }       fit to show the student
 //    { ok: false, cancelled: true }
-//  Summary: Pass 1 of argument analysis: asks /argument/map for the argument's
-//    moves in one section of the essay (at most 6,500 characters).
+//  Summary: Pass 1 of argument analysis (at most 6,500 characters per
+//    section).
 ///////////////////////////////////////////////////////////////////////////
 async function mapArgumentSection({ paragraphs, startIndex, label = "Reading your essay...", setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({
@@ -573,9 +544,7 @@ async function mapArgumentSection({ paragraphs, startIndex, label = "Reading you
 //    { ok: true, findings }       findings may be empty: no problems
 //    { ok: false, message }
 //    { ok: false, cancelled: true }
-//  Summary: Pass 2 of argument analysis: sends every section's map and the
-//    earlier findings to /argument/critique. The findings are checked against
-//    the essay (argumentModel.js verifyFindings) before anything is shown.
+//  Summary: Pass 2. argumentModel.js verifyFindings checks the findings.
 ///////////////////////////////////////////////////////////////////////////
 async function critiqueArgument({ style, paragraphCount, maps, previous, repeat, label = "Analyzing your argument...", setStatus = () => {}, isStale = () => false, shouldStop = () => false }) {
   const result = await requestWithRetry({

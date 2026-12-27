@@ -1,19 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // sentences.js
-//  Splits text into sentences and reports where each one sits, so the
-//  chunker (chunking.js) can cut a page into overlapping windows and still
-//  point back at exact positions in the page text.
+//  Splits text into sentences with offsets: [{ start, end }].
 //
-//  The plan says to port the Reader's lens.js splitter. That file wasn't
-//  available when this was written, so this is a fresh splitter with the
-//  same job. If you'd rather keep the Reader's behavior exactly, replace
-//  splitSentences() with it and keep the return shape: [{ start, end }].
-//
-//  A sentence ends at ".", "!" or "?" (plus any closing quote or bracket)
-//  followed by whitespace and then something that starts a sentence. It does
-//  NOT end after a common abbreviation ("Dr.", "Mrs.", "vs.", "Fig."), after
-//  a single-letter initial ("J. K. Rowling"), or when the next word starts
-//  with a lowercase letter. A blank line always ends a sentence.
+//  Sentences don't end after common abbreviations or initials, or before a
+//  lowercase word. A blank line always ends one.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

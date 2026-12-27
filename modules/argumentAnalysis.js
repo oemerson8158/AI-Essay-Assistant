@@ -1,41 +1,25 @@
 ///////////////////////////////////////////////////////////////////////////
 // argumentAnalysis.js
-//  The Argument analysis panel (Architecture 7.7, Build Plan 10.2, 10.3,
-//  10.5): the Analyze My Argument button, sectioned progress with Stop, the
-//  findings list with Resolve, Dismiss and Restore, the automatic checks,
-//  the self-questions each finding offers, and the run history.
+//  The Argument analysis panel: run with progress and Stop, the findings list
+//  (Resolve, Dismiss, Restore), automatic checks, and run history. It sits in the
+//  left sidebar in the revision stage, or in the Format tab while drafting.
+//  Hidden for narrative and lab documents.
 //
-//  Where it appears: in the left sidebar once the essay is in the revision
-//  stage, and in the Format tab for a document that never went through the
-//  outline (still drafting). One panel exists per open document; attach(slot)
-//  moves it into whichever place is showing it. It is hidden for narrative
-//  and lab-report documents.
-//
-//  How a run goes:
-//    1. the essay is cut into sections of about 6,500 characters
-//    2. each section goes to /argument/map, one request at a time through the
-//       shared queue (rate-limit waits show a countdown). Stop keeps what has
-//       been read, and "Check the rest" carries on.
-//    3. every map goes to /argument/critique, with the earlier findings
-//    4. each finding's snippet is checked against the essay (a snippet that
-//       isn't there is removed), the findings are merged with earlier runs
-//       (resolved and dismissed ones never return), and the run is saved
-//  The AI is asked questions about the argument and is never shown how to
-//  fix it; the self-questions point toward a fix without giving one.
-//
-//  Student text enters the page only through textContent.
-//
-//  host (from editorShell.js):
-//    getState()        { hasDoc, docId, stage, category, styleId, formatted }
-//    getEssay()        splitEssay of the live editor
-//    getOpenToken()    changes when another document opens
-//    highlight({ snippet, p }) -> boolean   scroll to and mark a passage
-//    clearHighlight()
-//    refreshHighlight()   redraw the highlight after an edit
-//    openFormatTab()
+//  A run:
+//    1. cut the essay into sections of about 6,500 characters
+//    2. send each to /argument/map (Stop keeps progress)
+//    3. send every map and the earlier findings to /argument/critique
+//    4. drop snippets not found in the essay, merge with earlier runs, save
 //
 //  createArgumentAnalysis({ host }) returns
-//    { attach(slot), render(), reset(), essayChanged(), markTextChanged() }
+//  { attach(slot), render(), reset(), essayChanged(), markTextChanged() }
+//
+//  host:
+//    getState()       { hasDoc, docId, stage, category, styleId, formatted }
+//    getEssay()       splitEssay of the live editor
+//    getOpenToken()   changes when another document opens
+//    highlight({ snippet, p }) -> boolean, clearHighlight(), refreshHighlight()
+//    openFormatTab()
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -56,6 +40,11 @@ const EMPTY_MESSAGE = "No significant issues found. No essay is flawless, but no
 
 const KIND_LABELS = { logic: "Logic", evidence: "Evidence", consistency: "Consistency", fallacy: "Fallacy", citation: "Citation", format: "Format" };
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createArgumentAnalysis
+//  Inputs: { host } (see the file header)
+//  Outputs: The panel controller
+///////////////////////////////////////////////////////////////////////////
 function createArgumentAnalysis({ host }) {
   // ---- State for the open document ----
   let findings = [];             // every AI finding, all statuses (the latest run's list)
@@ -670,7 +659,6 @@ function createArgumentAnalysis({ host }) {
   stopBtn.addEventListener("click", () => { stopRequested = true; status.textContent = "Stopping\u2026"; });
 
   return {
-    // Put the panel into a slot (the left sidebar or the Format tab) and draw it.
     attach(slot) {
       slot.appendChild(root);
       render();

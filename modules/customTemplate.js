@@ -1,30 +1,15 @@
 ///////////////////////////////////////////////////////////////////////////
 // customTemplate.js
-//  The browser side of "Custom Theme": copying the structure of a source the
-//  student supplies (an essay, article, lab report, or story) into a
-//  template. It is a map-reduce over the source:
+//  "Custom Theme": copies the structure of a student's source into a template.
+//  The source is mapped section by section (/template/outline-map), then the maps
+//  are merged (/template/custom). The second step never sees the source text.
 //
-//    Map.    The source is cut into sections of at most 6,500 characters at
-//            paragraph boundaries. Each is sent, one request at a time, to
-//            /template/outline-map, which answers with a compact structural
-//            map: what each run of paragraphs does.
-//    Reduce. The maps are merged and sent to /template/custom, which returns
-//            a section list (names, purposes, fields, prompts) and a
-//            category. The reduce step sees only abstract roles and short
-//            notes, never the source's text, so a custom template can't copy
-//            the source's content.
+//  A failed run returns `resume` so Try again continues where it stopped.
 //
-//  Everything the worker returns is verified here before it is used. If a
-//  step fails partway, the result carries a `resume` state, so "Try again"
-//  continues from the section that failed instead of re-reading the ones
-//  already done.
-//
-//  Result of buildCustomTemplate():
+//  buildCustomTemplate() returns
 //    { ok: true, template: { category, sections }, groups }
 //    { ok: false, cancelled: true, resume }
 //    { ok: false, message, retryAfterSeconds?, resume }
-//
-//  Nothing here logs the source text or the model's notes.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -94,11 +79,8 @@ function mapSections(paragraphs) {
 //  Function: condenseGroups
 //  Inputs: groups ([{ from, to, role, note }], in order), maxEntries
 //  Outputs: A new list that is no longer than maxEntries. Pure.
-//  Summary: First merges consecutive groups with the same role (the first
-//    one's start and note, the last one's end). If more than maxEntries
-//    remain, repeatedly merges the adjacent pair with the smallest combined
-//    paragraph span, keeping the role and note of the longer of the two,
-//    until the list fits. Order and coverage are preserved.
+//  Summary: Merges neighbors with the same role, then the smallest adjacent
+//    pairs until it fits. Order and coverage are kept.
 ///////////////////////////////////////////////////////////////////////////
 function condenseGroups(groups, maxEntries) {
   const merged = [];
@@ -176,11 +158,9 @@ function isText(value, max) {
 //  Function: verifyCustomTemplate
 //  Inputs: data (the /template/custom answer)
 //  Outputs: { category, sections } if it is sound, otherwise null
-//  Summary: The category must be one of the five (anything else becomes
-//    "argumentative"); there must be 1 to 20 sections with names, purposes,
-//    and 1 to 8 fields each; ids must match the id pattern and be unique
-//    across the whole template; every string must be non-empty and within
-//    its cap.
+//  Summary: Needs a known category (else "argumentative"), 1 to 20 sections
+//    with 1 to 8 fields, unique valid ids, and non-empty strings within their
+//    caps.
 ///////////////////////////////////////////////////////////////////////////
 function verifyCustomTemplate(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.sections)) return null;

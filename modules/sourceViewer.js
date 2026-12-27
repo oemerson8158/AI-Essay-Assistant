@@ -1,23 +1,10 @@
 ///////////////////////////////////////////////////////////////////////////
 // sourceViewer.js
-//  The Material tab's source viewer (Architecture 7.9, Build Plan 7.6): one
-//  source's text, page by page, with Previous and Next, jump to page, a find
-//  box, and "Show in source", which opens a page and marks the words a quote
-//  came from.
+//  Source viewer: paging, jump, find, and Show in source. Word and text files show
+//  "Part N of M", not page numbers.
 //
-//  Page numbers: a PDF page shows its printed label when the PDF has one
-//  (otherwise its position). A Word or text file has no real pages, so its
-//  pieces are called "Part N of M" and the viewer says so, rather than
-//  showing page numbers that mean nothing.
-//
-//  All source text is put on the page with textContent; the marks are
-//  <mark> elements built around text nodes, never parsed from a string.
-//
-//  createSourceViewer({ container, loadPages(sourceId), onBack() }) returns
-//    open(source, { pageIndex, highlight })  show a source (highlight is
-//                                            { start, end } in that page)
-//    close()                                  empty the container
-//    isOpen()
+//  createSourceViewer({ container, loadPages, onBack }) returns
+//  { open(source, { pageIndex, highlight }), close(), isOpen() }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -26,6 +13,11 @@ import { h } from "./dom.js";
 
 const MAX_FIND_MATCHES = 500;
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createSourceViewer
+//  Inputs: { container, loadPages, onBack }
+//  Outputs: { open, close, isOpen }
+///////////////////////////////////////////////////////////////////////////
 function createSourceViewer({ container, loadPages, onBack }) {
   let source = null;
   let pages = [];

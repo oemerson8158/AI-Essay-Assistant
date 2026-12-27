@@ -1,17 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // templateOps.js
-//  Pure functions on a template's sections, used by the template editor
-//  (Screen C). There is no DOM and no Firebase here, and no function changes
-//  what it is given: each returns a new array or object. That keeps every
-//  rule about editing a template in one place where it can be tested without
-//  a browser.
-//
-//  A section is { id, name, purpose, fields: [ { id, label, prompt,
-//  optional } ] }. The "(Section N)" marker is never stored: sectionMarker()
-//  makes it from a section's position every time sections are shown.
-//
-//  Section ids are the keys a document's outline answers use later, so
-//  nothing here ever changes the id of an existing section or field.
+//  Pure section operations for the template editor. Inputs are never mutated.
+//  Existing ids never change, because outline answers are keyed by them.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -94,9 +84,8 @@ function cloneSections(sections) {
 //  Outputs: { sections, newId } with a copy inserted directly after the
 //    original, or null if the template already has 20 sections or the id is
 //    unknown
-//  Summary: The copy has a new section id, new field ids (<newId>-f1,
-//    <newId>-f2, ...), the same labels, prompts, purpose, and optional
-//    flags, and the name "<name> (copy)" cut to 120 characters.
+//  Summary: The copy gets new ids and "(copy)" added to its name (120
+//    characters max).
 ///////////////////////////////////////////////////////////////////////////
 function duplicateSection(sections, sectionId) {
   const index = sections.findIndex(s => s.id === sectionId);
@@ -211,10 +200,6 @@ function updateField(sections, sectionId, fieldId, patch = {}) {
 //  Inputs: draft ({ title, themeId, category, sections })
 //  Outputs: { ok: true } or { ok: false, problems: [string] }, where each
 //    problem is written for a student to read
-//  Summary: Checks the title (not empty, at most 120 characters), 1 to 20
-//    sections, a name and at least one field in every section, a label in
-//    every field, ids that match the id pattern and are unique across the
-//    whole template, a known category, and a theme id.
 ///////////////////////////////////////////////////////////////////////////
 function validateTemplate(draft) {
   const problems = [];

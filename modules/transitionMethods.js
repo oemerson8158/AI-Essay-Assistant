@@ -1,11 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////
 // transitionMethods.js
-//  The five transition methods as data (Architecture 7.6; wording from the
-//  spec, section 8): the id the worker expects, the name, a definition, how
-//  it works, and an example. The info box beside the method dropdown shows
-//  the definition, the "how it works" line, and the example.
-//
-//  The ids must match TRANSITION_METHODS in worker.js.
+//  The five transition methods. The ids must match TRANSITION_METHODS in worker.js.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

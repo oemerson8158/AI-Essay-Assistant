@@ -1,21 +1,8 @@
 ///////////////////////////////////////////////////////////////////////////
 // citationsTab.js
-//  The right sidebar's Citations tab (Architecture 7.10): a stack of three
-//  tool cards.
-//    A  Citation generator    a link becomes a full citation (Phase 8)
-//    B  In-text citation      the same link becomes a parenthetical citation
-//                             or, for Chicago, a short footnote (Phase 8)
-//    C  Quote finder          a description becomes a verified quote from
-//                             the student's own sources (Phase 7)
+//  The Citations tab: citation generator, in-text citation, and quote finder.
 //
-//  The cards share one session (citationLookup.js): the style the student
-//  last chose, and a cache of looked-up sources, so a link is looked up once
-//  however many cards and styles use it.
-//
-//  createCitationsTab({ panel, host }) returns { refresh, reset }. refresh()
-//  tells the quote finder the document's sources changed; reset() clears the
-//  cards when a document closes. The host is the quote finder's (see
-//  quoteFinder.js), which also supplies getOpenToken.
+//  createCitationsTab({ panel, host }) returns { refresh, reset }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -26,6 +13,11 @@ import { createCitationSession } from "./citationLookup.js";
 import { createCitationGeneratorCard } from "./citationGenerator.js";
 import { createParentheticalCard } from "./parentheticalCard.js";
 
+///////////////////////////////////////////////////////////////////////////
+//  Function: createCitationsTab
+//  Inputs: { panel, host }
+//  Outputs: { refresh, reset }
+///////////////////////////////////////////////////////////////////////////
 function createCitationsTab({ panel, host }) {
   const session = createCitationSession();
   const generator = createCitationGeneratorCard({ session, host });

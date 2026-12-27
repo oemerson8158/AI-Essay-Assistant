@@ -1,13 +1,9 @@
 ///////////////////////////////////////////////////////////////////////////
 // tabsModel.js
-//  The rules of a document's tabs, outline answers, and merge, as plain
-//  functions (Architecture 7.4, 7.5, 7.7). Nothing here touches the page's
-//  editors or Firebase; the only browser feature used is the sanitizer's
-//  DOMParser, through plainTextOf.
+//  Pure rules for tabs, outline answers, and merging.
 //
-//  A tab is { id, sectionId, title, order, html }. sectionId is a template
-//  section's id, or "draft" for the Draft tab. Tab ids are "tab-<sectionId>".
-//  Outline answers are { [sectionId]: { [fieldId]: text } }.
+//  A tab is { id: "tab-<sectionId>", sectionId, title, order, html }; the Draft
+//  tab's sectionId is "draft". Answers are { [sectionId]: { [fieldId]: text } }.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////

@@ -1,11 +1,7 @@
 ///////////////////////////////////////////////////////////////////////////
 // login.js
-//  The login screen: email and password sign-in, account creation, and
-//  Continue with Google. One form serves both sign-in and account creation,
-//  switched by authMode.
-//
-//  This module only signs people in. Moving to the home screen when sign-in
-//  succeeds is app.js's job: it listens for the auth state change.
+//  Sign-in, account creation, and Continue with Google. app.js handles what
+//  happens after sign-in.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -19,8 +15,7 @@ let busy = false;        // true while a sign-in request is running
 //  Function: friendlyAuthErrorMessage
 //  Inputs: err (a Firebase auth error)
 //  Outputs: Plain-English text for the error codes a user is likely to hit
-//  Summary: Anything unrecognized gets a generic message; the real error is
-//    always logged to the console by the caller.
+//  Summary: The caller logs the real error.
 ///////////////////////////////////////////////////////////////////////////
 function friendlyAuthErrorMessage(err) {
   const code = err && err.code ? err.code : "";
@@ -79,8 +74,7 @@ function clearAuthError() {
 //  Function: setBusy
 //  Inputs: isBusy (boolean)
 //  Outputs: Disables or enables both sign-in buttons
-//  Summary: Stops a second request starting while one is running (for
-//    example, a double-tap on an iPad).
+//  Summary: Blocks double submits, such as an iPad double-tap.
 ///////////////////////////////////////////////////////////////////////////
 function setBusy(isBusy) {
   busy = isBusy;
@@ -93,8 +87,8 @@ function setBusy(isBusy) {
 //  Inputs: mode — "signin" or "signup"
 //  Outputs: Updates the form's button, toggle text, and the password
 //    field's autocomplete hint to match
-//  Summary: The autocomplete hint tells password managers (including the
-//    iPad's) whether to fill a saved password or offer a new one.
+//  Summary: The hint tells password managers whether to fill or create a
+//    password.
 ///////////////////////////////////////////////////////////////////////////
 function setAuthMode(mode) {
   authMode = mode;
@@ -176,10 +170,8 @@ async function handleGoogle() {
 //  Inputs: None
 //  Outputs: Clears the password and any error, and switches back to
 //    sign-in mode
-//  Summary: Called by app.js on every auth change, so a password never
-//    stays in the page after sign-in and the next person to use the device
-//    sees a clean form after sign-out. The email is left in place as a
-//    convenience.
+//  Summary: Clears the password so it never lingers on a shared device;
+//    keeps the email.
 ///////////////////////////////////////////////////////////////////////////
 function resetLoginForm() {
   document.getElementById("auth-password").value = "";

@@ -1,24 +1,11 @@
 ///////////////////////////////////////////////////////////////////////////
 // indexer.js
-//  Builds a source's search index for the quote finder (Build Plan 7.4):
-//  cut the pages into chunks, turn each chunk into a vector with /embed, and
-//  save the vectors 100 to a Firestore document.
+//  Builds a source's search index: chunk the pages, embed the chunks, save 100
+//  vectors per Firestore document.
 //
-//  Chunks are cut in a fixed order, so the chunk at position i always belongs
-//  to saved group floor(i / 100). That is what makes indexing resumable: if
-//  the tab closes or a request fails halfway, the groups already saved are
-//  checked (right model, right positions) and kept, and only the missing
-//  groups are embedded again. Nothing is half-trusted: a group is reused
-//  only if every one of its items matches the chunk planned for that
-//  position.
-//
-//  Embedding runs at most two requests at a time (the plan's limit). Workers
-//  AI isn't charged against the Groq budget, so this doesn't use the shared
-//  AI queue in api.js.
-//
-//  The source's indexStatus moves pending -> indexing -> ready, or to
-//  failed. A tab that closes mid-index leaves "indexing" behind, which the
-//  Material tab shows as an interrupted index with a Retry button.
+//  Chunk order is fixed, so indexing can resume: saved groups that still match are
+//  kept. At most two embed requests run at once. indexStatus goes pending,
+//  indexing, then ready or failed.
 //
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
@@ -113,7 +100,6 @@ async function runPool(count, limit, task) {
 //                                        alone (a stop for removal deletes
 //                                        the source anyway)
 //    { ok: false, message }           — failed; the source is marked "failed"
-//  Summary: Indexes one source, resuming from any groups already saved.
 ///////////////////////////////////////////////////////////////////////////
 async function indexSource({
   parentKind = "document",
