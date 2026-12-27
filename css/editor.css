@@ -349,7 +349,7 @@ html.ed-active body {
   position: absolute;
   top: 0;
   left: 0;
-  color: #999999;
+  color: #757575;
   pointer-events: none;
 }
 
@@ -434,7 +434,7 @@ html.ed-active body {
 .ed-tab-active,
 .ed-tab[aria-selected="true"] {
   font-weight: bold;
-  color: var(--color-primary);
+  color: var(--color-primary-hover);
   border-bottom-color: var(--color-primary);
 }
 

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Security check</title>
+  <link rel="stylesheet" href="../css/base.css">
+</head>
+<body>
+  <!-- Build Plan 12.4: checks that the worker refuses bad requests. Sign in to
+       the app first, then open this page from the same address (Live Server or
+       GitHub Pages). It uses no AI budget. -->
+  <h1>Worker security check</h1>
+  <p><button id="run" class="btn-primary">Run checks</button>
+     <button id="copy" class="btn-secondary">Copy my token (for the expired test)</button></p>
+  <p><label for="old">A token that should be refused: one copied over an hour ago, or one from a different Firebase project</label><br>
+     <textarea id="old" rows="3" cols="60"></textarea></p>
+  <pre id="out" role="status"></pre>
+  <script type="module">
+    import { getIdToken, onAuthChange } from "../modules/firebase.js";
+
+    const WORKER = "https://essay-assistant-worker.oemerson8158.workers.dev"; // as in modules/api.js
+    const out = document.getElementById("out");
+    const say = line => { out.textContent += line + "\n"; };
+
+    async function expect(name, status, token, body = "{}", path = "/transition/suggest") {
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(WORKER + path, { method: "POST", headers, body });
+        say(`${res.status === status ? "PASS" : "FAIL"}  ${name}: expected ${status}, got ${res.status}`);
+      } catch (err) {
+        say(`FAIL  ${name}: no readable answer (${err.message})`);
+      }
+    }
+
+    onAuthChange(user => { out.textContent = user ? "Signed in. Ready.\n" : "Sign in to the app first, then reload.\n"; });
+
+    document.getElementById("copy").onclick = async () => {
+      await navigator.clipboard.writeText(await getIdToken());
+      say("Token copied. Keep it private; paste it below after an hour.");
+    };
+
+    document.getElementById("run").onclick = async () => {
+      const token = await getIdToken(true);
+      const [head, payload, sig] = token.split(".");
+      const forged = `${head}.${payload}.${sig.slice(0, 10)}${sig[10] === "A" ? "B" : "A"}${sig.slice(11)}`;
+
+      await expect("a good token gets past sign-in (then fails on the empty request)", 400, token);
+      await expect("no token", 401, "");
+      await expect("garbled token", 401, "not-a-token");
+      await expect("altered signature", 401, forged);
+      await expect("oversized body", 413, token, JSON.stringify({ fromIdea: "a".repeat(120000) }));
+      await expect("unknown route", 404, token, "{}", "/nope");
+
+      const old = document.getElementById("old").value.trim();
+      if (old) await expect("pasted expired or other-project token", 401, old);
+    };
+  </script>
+</body>
+</html>

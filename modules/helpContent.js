@@ -7,22 +7,17 @@
 //  To add a tutorial: add an entry below, then give a button the matching
 //  data-help key. To change a tutorial's wording: edit it here.
 //
-//  Phase 1 has one sample entry so the popup can be tested. Phase 12 (step
-//  12.1) writes the real content for Home, the template wizard, Outline,
-//  Format, Material, Citations, and the left sidebar.
-//
 //  Oliver Emerson - 2026
 ///////////////////////////////////////////////////////////////////////////
-
-const SAMPLE = "This is a sample tutorial. Real step-by-step help is written in Phase 12.";
 
 const HELP_CONTENT = {
   editor: {
     title: "The Editor",
     steps: [
-      SAMPLE,
-      "Type your essay in the middle. Use B, I, and U to make selected text bold, italic, or underlined, and the Pageless and Page buttons to change how the editor looks.",
-      "Your work saves by itself a few seconds after you stop typing. Press Save to save right now, and use the Home button to leave.",
+      "Type your essay in the middle. Use B, I, and U (or Ctrl or Command with B, I, and U) for bold, italic, and underline. Paste brings in plain text only. The word count shows your selection when you highlight text.",
+      "Pageless fills the space, and Page shows a letter-size sheet. Page breaks on screen are approximate.",
+      "Your work saves by itself a few seconds after you stop typing. Press Save to save right now, click the title to rename your essay, and use Home to leave.",
+      "The tabs on the right hold your Outline, Format, Material, and Citations tools. Drag the divider to resize them. On a narrow screen, such as an upright iPad, use the buttons at the edges to open each sidebar.",
       "Press Export to download your essay as a Word file or save it as a PDF. Format it first to get your style's header or title page."
     ]
   },
@@ -80,17 +75,20 @@ const HELP_CONTENT = {
   wizard: {
     title: "Making a Template",
     steps: [
-      "This is a sample tutorial. Real step-by-step help is written in Phase 12.",
-      "Answer the questions about your writing, or leave them blank. Then choose a theme, or build a custom one from a sample essay.",
-      "On the review screen you can rename sections, change what each part asks you to write, duplicate, remove, or move sections, then save."
+      "Answer the questions about your writing, or leave them blank. Your answers are used to make the template fit your assignment.",
+      "Choose a default theme. For a Document Based Question you can also add your document packet. Only its text is read, so images and maps are left out.",
+      "Or press Custom Theme and paste or upload a piece of writing. The template copies how it is organized, not what it says. Long pieces take a few steps, and Stop cancels.",
+      "On the review screen, open a section to change its name, purpose, or prompts. You can duplicate, remove, and move sections. A note at the top lists any sections added or removed to fit your requirements.",
+      "Name your template and press Save. To change it later, choose Edit from its menu on the Home screen."
     ]
   },
   home: {
     title: "Home",
     steps: [
-      "This is a sample tutorial. Real step-by-step help for each part of the app is written in Phase 12.",
-      "Use the numbered buttons below to jump to a step, or Next and Back to move one at a time.",
-      "Click “View all steps” to see every step at once. Press Escape, click outside this box, or click Done to close it."
+      "Switch between Documents, which are your essays, and Templates, which are outlines you can reuse.",
+      "Press Create Template to build an outline, or Create Document to start writing. You add a template to a document from its Outline tab.",
+      "Click a title to open it. The three dots beside it let you rename, copy, or delete it, and templates can also be edited. Deleting can't be undone.",
+      "Press Sign Out when you are done, especially on a shared computer."
     ]
   }
 };

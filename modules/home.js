@@ -321,6 +321,14 @@ function buildRow(name, record) {
   meta.textContent = view.meta(record);
 
   left.append(title, meta);
+  // The row is clickable; this makes it reachable and usable by keyboard too.
+  left.setAttribute("role", "button");
+  left.tabIndex = 0;
+  left.addEventListener("keydown", (e) => {
+    if (e.target !== left || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    left.click();
+  });
   item.appendChild(left);
 
   const menuBtn = document.createElement("button");
@@ -351,6 +359,7 @@ function buildRow(name, record) {
 //  Outputs: Removes the row menu if open
 ///////////////////////////////////////////////////////////////////////////
 function closeMenu() {
+  document.querySelectorAll(".home-doc-menu-btn[aria-expanded]").forEach(b => b.removeAttribute("aria-expanded"));
   if (menuEl) {
     menuEl.remove();
     menuEl = null;
@@ -381,6 +390,7 @@ function openMenu(anchor, name, record, itemEl, titleEl) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       closeMenu();
+      anchor.focus(); // so a dialog can hand focus back here
       onClick();
     });
     menu.appendChild(btn);
@@ -395,8 +405,25 @@ function openMenu(anchor, name, record, itemEl, titleEl) {
   addEntry("Make a copy", "", () => makeCopy(name, record));
   addEntry("Delete", "home-doc-menu-danger", () => deleteRecord(name, record, itemEl));
 
+  // Arrows move between entries; Escape and Tab go back to the button.
+  menu.addEventListener("keydown", (e) => {
+    const items = [...menu.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    const moves = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
+    if (e.key in moves) {
+      e.preventDefault();
+      items[(moves[e.key] + items.length) % items.length].focus();
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      if (e.key === "Escape") e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      anchor.focus();
+    }
+  });
+
   document.body.appendChild(menu);
   menuEl = menu;
+  anchor.setAttribute("aria-expanded", "true");
 
   const rect = anchor.getBoundingClientRect();
   menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
@@ -432,6 +459,11 @@ function startRename(name, record, titleEl) {
   // Clicking inside the box mustn't open the record.
   input.addEventListener("click", (e) => e.stopPropagation());
 
+  // While the text box is there, the area around it isn't a button.
+  const opener = titleEl.parentElement;
+  opener.removeAttribute("role");
+  opener.tabIndex = -1;
+
   titleEl.replaceWith(input);
   input.focus();
   input.select();
@@ -440,6 +472,8 @@ function startRename(name, record, titleEl) {
   const finish = async (save) => {
     if (finished) return;
     finished = true;
+    opener.setAttribute("role", "button");
+    opener.tabIndex = 0;
 
     const newTitle = input.value.trim();
     if (!save || !newTitle || newTitle === originalTitle) {
@@ -461,8 +495,8 @@ function startRename(name, record, titleEl) {
   };
 
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); finish(true); }
-    if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    if (e.key === "Enter") { e.preventDefault(); finish(true); opener.focus(); }
+    if (e.key === "Escape") { e.preventDefault(); finish(false); opener.focus(); }
   });
   input.addEventListener("blur", () => finish(true));
 }

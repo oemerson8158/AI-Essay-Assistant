@@ -13,6 +13,7 @@
 
 let modalEl = null;      // the open dialog's overlay, if any
 let modalOnClose = null; // called once when the open dialog goes away
+let modalOpener = null;  // what had focus before, to give it back
 
 ///////////////////////////////////////////////////////////////////////////
 //  Function: closeModal
@@ -27,6 +28,8 @@ function closeModal() {
   if (modalEl) {
     modalEl.remove();
     modalEl = null;
+    if (modalOpener && modalOpener.isConnected) modalOpener.focus();
+    modalOpener = null;
   }
   if (onClose) onClose();
 }
@@ -43,6 +46,7 @@ function closeModal() {
 ///////////////////////////////////////////////////////////////////////////
 function openModal(title, contentEl, actions, onClose = null) {
   closeModal();
+  modalOpener = document.activeElement;
 
   const overlay = document.createElement("div");
   overlay.id = "modal-overlay";
@@ -76,6 +80,19 @@ function openModal(title, contentEl, actions, onClose = null) {
   });
 
   modal.append(heading, contentEl, actionRow);
+
+  // Tab stays inside the dialog
+  modal.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const stops = [...modal.querySelectorAll("button, input, select, textarea, a[href], [tabindex='0']")]
+      .filter(el => !el.disabled && el.getClientRects().length);
+    if (!stops.length) { e.preventDefault(); return; }
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === modal)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  });
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 
